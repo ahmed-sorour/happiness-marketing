@@ -40,6 +40,13 @@ class Handler(BaseHTTPRequestHandler):
                       proposals="".join(rows) or "<p>لا توجد مقترحات بعد.</p>"))
 
     def do_POST(self):
+        local_host = f"127.0.0.1:{self.server.server_port}"
+        allowed_hosts = {local_host, f"localhost:{self.server.server_port}"}
+        if self.headers.get("Host") not in allowed_hosts:
+            return self.send_error(403)
+        origin = self.headers.get("Origin")
+        if origin and origin != f"http://{self.headers['Host']}":
+            return self.send_error(403)
         match = re.fullmatch(r"/brands/([a-z-]+)/proposals", urlsplit(self.path).path)
         with store.database(self.server.db_path) as db:
             if not match or not db.execute("SELECT 1 FROM brand WHERE id=?", match.groups()).fetchone():
@@ -60,10 +67,13 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--db", default=str(ROOT / ".local/marketing.sqlite3"))
+    parser.add_argument("--db")
+    parser.add_argument("--tenant", choices=store.FIXTURES, default="pilot")
     parser.add_argument("--port", type=int, default=3000)
     args = parser.parse_args()
-    store.initialize(args.db)
+    filename = "marketing.sqlite3" if args.tenant == "pilot" else f"{args.tenant}.sqlite3"
+    args.db = args.db or str(ROOT / ".local" / filename)
+    store.initialize(args.db, args.tenant)
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     server.db_path = args.db
     server.serve_forever()

@@ -1,0 +1,4 @@
+# Foundation baseline
+At inspection, GitHub reported an empty remote. The local prototype at 9d8fc6648a41dd23ca7c2d60557c5fe574a20be2 contained two pilot pages, SQLite drafts and HTTP tests. The documentation-only commit d5e2a00f904d4990c99e5b227edbeb4fb021a3f7 established main. The earlier Arabic roadmap and brand-brief files requested during onboarding were absent. Pilot labels and business categories come from the owner’s mandate.
+
+The foundation branch adds a second tenant fixture, database identity checks, a scoped frontend contract and PR CI. Local integration checks exercise HTTP persistence, isolation, validation and unknown brand handling. Track hosted check results and independent review on the draft PR. Authentication, approval transitions, AI execution, live integrations and production readiness remain open. Only synthetic inputs are authorized for development.

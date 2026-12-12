@@ -16,8 +16,8 @@ class WorkspaceTest(TestCase):
         self.path = temp.name + "/workspace.sqlite"
         self.start()
 
-    def start(self):
-        store.initialize(self.path)
+    def start(self, tenant="pilot"):
+        store.initialize(self.path, tenant)
         server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         server.db_path = self.path
         self.live = server
@@ -50,3 +50,17 @@ class WorkspaceTest(TestCase):
             with self.assertRaises(HTTPError) as error:
                 self.request(f"/brands/{path}/proposals", title=title, brief="موجز")
             self.assertEqual(error.exception.code, status)
+
+    def test_sample_tenant_cannot_access_pilot(self):
+        self.live.shutdown()
+        self.path += ".sample"
+        store.initialize(self.path, "sample")
+        with self.assertRaises(ValueError):
+            store.initialize(self.path, "pilot")
+        self.start("sample")
+        self.assertIn("Synthetic Studio", self.request("/"))
+        self.assertNotIn("Royal Fit Hub", self.request("/"))
+        for suffix, fields in [("", {}), ("/proposals", {"title": "Test", "brief": "Test"})]:
+            with self.assertRaises(HTTPError) as error:
+                self.request("/brands/royal-fit-hub" + suffix, **fields)
+            self.assertEqual(error.exception.code, 404)

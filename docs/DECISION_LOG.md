@@ -1,0 +1,4 @@
+# Technology decisions
+- Adopted for synthetic development: retain the existing standard-library Python server and SQLite. They run offline, preserve the earlier drafts and have no service setup. A Django/PostgreSQL prototype would provide migrations, authentication primitives and stronger concurrency, at the cost of packaging and a database service. Revisit before any shared deployment.
+- Adopted for fixtures: separate database and fixed operator per tenant. This supports denial tests without handling login secrets. A shared schema requires explicit tenant keys and migration tests. Production tenancy, identity and hosting require Ahmed’s decision after independent review.
+- Proposed: keep domain decisions in the application, with replaceable provider and workflow adapters. Compare n8n integration against direct background jobs on licensing, support, cost and retry semantics before adoption.

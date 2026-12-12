@@ -1,0 +1,4 @@
+# Engineering conventions
+Scope all changes to Happiness Marketing. Verify the origin and branch before editing. Use a dedicated branch, a single accountable owner per issue and draft PRs. Include the contract impact, exact test command, results and gaps. Claude owns ui/ and design. Codex owns storage, HTTP, CI and contracts. Gemini independently reviews implementation, architecture, quality and security. Ahmed Eldawlatly makes final decisions. Keep review findings and their resolution on the PR. Author tests are distinct from independent sign-off.
+
+Use synthetic inputs. Keep fixture databases and secrets out of Git. Production connections, external costs, live publishing and ad spend each require separate authorization. Keep the existing development subscriptions separate from runtime provider credentials.
