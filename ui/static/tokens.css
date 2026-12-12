@@ -1,0 +1,72 @@
+/* Happiness Marketing — design tokens (working identity v0.1).
+   Swap values here to apply an approved identity; components only read tokens. */
+:root {
+  --font-sans: "IBM Plex Sans Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --leading: 1.7;
+  --leading-tight: 1.35;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  /* Neutrals. --ink-600 is the lightest allowed text colour on white. */
+  --ink-900: #14161f;
+  --ink-800: #262a37;
+  --ink-700: #3a3f50;
+  --ink-600: #555b6e;
+  --ink-400: #9aa0b1;
+  --ink-300: #c9ccd6;
+  --ink-200: #e3e5ec;
+  --ink-100: #f1f2f6;
+  --ink-50: #f8f9fb;
+  --surface: #ffffff;
+
+  /* Working accent (replaceable). */
+  --accent: #2d3fb8;
+  --accent-strong: #1f2d8f;
+  --accent-subtle: #eceffd;
+  --on-accent: #ffffff;
+
+  --success: #146c43;
+  --success-subtle: #e6f4ec;
+  --warning: #7a4f00;
+  --warning-subtle: #fff3d6;
+  --danger: #b42318;
+  --danger-subtle: #fdecea;
+  --info: #1c5594;
+  --info-subtle: #e7f0fa;
+
+  /* Provenance */
+  --prov-actual: var(--ink-800);
+  --prov-estimate: #7a4f00;
+  --prov-estimate-subtle: #fff8e6;
+  --prov-reco: #5b33a3;
+  --prov-reco-subtle: #f3eefb;
+
+  --focus-ring: 0 0 0 3px #ffffff, 0 0 0 6px var(--accent);
+  --shadow-1: 0 1px 2px rgba(20, 22, 31, 0.06), 0 1px 3px rgba(20, 22, 31, 0.08);
+  --shadow-2: 0 8px 24px rgba(20, 22, 31, 0.14);
+
+  --topbar-h: 60px;
+  --sidenav-w: 260px;
+  --panel-w: 340px;
+  --content-max: 72ch;
+}
