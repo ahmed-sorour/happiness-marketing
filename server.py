@@ -11,8 +11,8 @@ import store
 ROOT = Path(__file__).resolve().parent
 
 
-def render(name, **fields):
-    return Template((ROOT / "ui" / f"{name}.html").read_text()).substitute(fields)
+def render(template_name, **fields):
+    return Template((ROOT / "ui" / f"{template_name}.html").read_text()).substitute(fields)
 
 
 class Handler(BaseHTTPRequestHandler):
