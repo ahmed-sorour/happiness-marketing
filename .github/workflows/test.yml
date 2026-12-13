@@ -45,8 +45,17 @@ jobs:
       - name: Check desktop and mobile layout, focus and accessibility
         env:
           NODE_PATH: ${{ github.workspace }}/.github/wp3-browser/node_modules
+        shell: bash
         run: |
+          axe_bundle="$NODE_PATH/axe-core/axe.min.js"
+          test -s "$axe_bundle"
+          shopt -s nullglob
           for pages in wp3 wp3-server; do
-            test -n "$(find "$RUNNER_TEMP/$pages" -maxdepth 1 -name '*.html' -print -quit)"
-            node ui/tools/check_pages.cjs "$RUNNER_TEMP/$pages" "$RUNNER_TEMP/shots-$pages" "$NODE_PATH/axe-core/axe.min.js"
+            fixtures=("$RUNNER_TEMP/$pages"/*.html)
+            (( ${#fixtures[@]} > 0 ))
+            log="$RUNNER_TEMP/$pages-browser.log"
+            node ui/tools/check_pages.cjs "$RUNNER_TEMP/$pages" "$RUNNER_TEMP/shots-$pages" "$axe_bundle" | tee "$log"
+            # The checker emits one successful axe scan per page and viewport.
+            scans=$(grep -cE '^PASS (desktop|mobile) .*: axe WCAG 2\.2 AA$' "$log")
+            (( scans == 2 * ${#fixtures[@]} ))
           done
