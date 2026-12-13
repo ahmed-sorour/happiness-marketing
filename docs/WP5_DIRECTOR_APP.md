@@ -1,6 +1,6 @@
 # WP5 proposal · Marketing Director application and frontend contract
 
-**Review baseline.** The WP4 application service in draft #8 at `863d53d1ba48e54e468e7cc60c73c2d9c6659ac9` and the wired proposal screens in draft #6 at `d8b277c023e9eda592d87cd59b4d344fd7b3628a` are design inputs. Before wiring, pin their actual approved merge SHAs and reconcile any changed signatures with Claude. This proposal adds no routes to the running server. [Service source](https://github.com/ahmed-sorour/happiness-marketing/blob/863d53d1ba48e54e468e7cc60c73c2d9c6659ac9/director.py) · [WP4 architecture](WP4_DIRECTOR_LEDGER.md)
+**Review baseline.** WP3 frontend merge `cdc7c2e91319858747171bff2f04f27bd89ab84b` and WP4 implementation merge `22e83f213b28e46babde6f6a287773e7ae987e52` are the integration baseline. Claude’s confirmation of proposed presentation bindings is pending. This proposal adds no routes to the running server. [Service source](https://github.com/ahmed-sorour/happiness-marketing/blob/22e83f213b28e46babde6f6a287773e7ae987e52/director.py) · [WP4 architecture](WP4_DIRECTOR_LEDGER.md)
 
 ## Operator journey and request contract
 
