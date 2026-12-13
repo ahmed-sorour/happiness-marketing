@@ -91,7 +91,7 @@ class Director:
             return dict(plan=plan, digest=fixture.digest(plan))
 
     def command(self, db, op, key, payload, apply):
-        require(isinstance(key,str) and 0 < len(key) <= 128, 400, "invalid_key")
+        require(isinstance(key,str) and not any(0xd800 <= ord(c) <= 0xdfff for c in key) and 0 < len(key) <= 128, 400, "invalid_key")
         identity = (self.tenant,self.brand,self.actor,op,key)
         fingerprint = fixture.digest(payload)
         prior = db.execute("""SELECT digest,result FROM execution_receipt WHERE
@@ -108,11 +108,11 @@ class Director:
         return result
 
     def authorize(self, proposal, version, approval, digest, key, ceiling=100_000):
-        require(isinstance(digest,str) and len(digest)<=128,400,"invalid_digest")
-        validate_ids(proposal,approval)
-        validate_ids(version,minimum=0)
-        require(type(ceiling) is int and 0<ceiling<=1_000_000,400,"invalid_ceiling")
         with self.transaction("authorize") as db:
+            require(isinstance(digest,str) and len(digest)<=128,400,"invalid_digest")
+            validate_ids(proposal,approval)
+            validate_ids(version,minimum=0)
+            require(type(ceiling) is int and 0<ceiling<=1_000_000,400,"invalid_ceiling")
             def issue():
                 plan = self.plan(db,proposal,version,approval,ceiling)
                 require(fixture.digest(plan) == digest, 409, "stale_preview")
@@ -288,8 +288,8 @@ class Director:
             return token, content, deadline
 
     def complete(self, run, token, result):
-        require(isinstance(token,str) and 0<len(token)<=128,400,"invalid_claim")
         with self.transaction("complete") as db:
+            require(isinstance(token,str) and token.isascii() and 0<len(token)<=128,400,"invalid_claim")
             row,grant,plan = self.context(db,run)
             a = db.execute("SELECT * FROM execution_attempt WHERE run=? AND claim=?",(run,token)).fetchone()
             require(a,404,"unknown")
@@ -344,25 +344,30 @@ class Director:
         return self.inspect(run)
 
     def inspect(self, run, cursor=0, limit=100):
-        require(type(cursor) is int and 0<=cursor<=2**63-1 and type(limit) is int and 1<=limit<=100,400,"pagination")
         with self.transaction("inspect",write=False) as db:
-            row,grant,plan = self.context(db,run)
-            def records(table, order):
-                return [dict(r) for r in db.execute(f"SELECT * FROM {table} WHERE run=? ORDER BY {order}",(run,))]
-            attempts = records("execution_attempt","node,generation")
-            for attempt in attempts:
-                del attempt["claim"]
-            nodes = records("execution_node","name")
-            wakes = [a["deadline"] for a in attempts if a["status"]=="running"]
-            wakes.extend(n["available"] for n in nodes if n["status"]=="retry_wait")
-            if row["status"]=="running":
-                wakes.append(grant["expires"])
-            # Append-only events have stable per-run ordinals. Global IDs never leave this read.
-            events = db.execute("""SELECT * FROM (SELECT row_number() OVER (ORDER BY seq) AS seq,
-                actor,run,node,generation,operation,reason,at,correlation FROM execution_event WHERE run=?)
-                WHERE seq>? ORDER BY seq LIMIT ?""",
-                                (run,cursor,limit)).fetchall()
-            return dict(run=dict(row),nodes=nodes,attempts=attempts,artifacts=records("execution_artifact","node"),
-                        events=[dict(e) for e in events], next_cursor=events[-1]["seq"] if events else cursor,
-                        next_wake=min(wakes,default=None),tariff=plan["policy"]["tariff"],actual_microusd=0,
-                        estimated_microusd=sum(a["estimated_microusd"] or 0 for a in attempts))
+            return self.inspect_snapshot(db, run, cursor, limit)
+
+    def inspect_snapshot(self, db, run, cursor, limit):
+        require(type(cursor) is int and 0<=cursor<=2**63-1 and type(limit) is int and 1<=limit<=100,400,"pagination")
+        row,grant,plan = self.context(db,run)
+        def records(table, order):
+            return [dict(r) for r in db.execute(f"SELECT * FROM {table} WHERE run=? ORDER BY {order}",(run,))]
+        attempts = records("execution_attempt","node,generation")
+        for attempt in attempts:
+            del attempt["claim"]
+        nodes = records("execution_node","name")
+        wakes = [a["deadline"] for a in attempts if a["status"]=="running"]
+        wakes.extend(n["available"] for n in nodes if n["status"]=="retry_wait")
+        if row["status"]=="running":
+            wakes.append(grant["expires"])
+        if any(n["status"] == "ready" for n in nodes):
+            wakes.append(int(self.clock()))
+        # Append-only events have stable per-run ordinals. Global IDs never leave this read.
+        events = db.execute("""SELECT * FROM (SELECT row_number() OVER (ORDER BY seq) AS seq,
+            actor,run,node,generation,operation,reason,at,correlation FROM execution_event WHERE run=?)
+            WHERE seq>? ORDER BY seq LIMIT ?""",
+                            (run,cursor,limit)).fetchall()
+        return dict(run=dict(row),nodes=nodes,attempts=attempts,artifacts=records("execution_artifact","node"),
+                    events=[dict(e) for e in events], next_cursor=events[-1]["seq"] if events else cursor,
+                    next_wake=min(wakes,default=None),tariff=plan["policy"]["tariff"],actual_microusd=0,
+                    estimated_microusd=sum(a["estimated_microusd"] or 0 for a in attempts))

@@ -7,6 +7,8 @@ from pathlib import Path
 from string import Template
 from urllib.parse import parse_qs
 
+import director_web
+from director_worker import Worker
 import lifecycle
 import proposal_view
 import store
@@ -143,6 +145,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.json_response(dict(feedback, version=current, current_version=current,
                                            status=model["proposal"]["status"]), status)
         body = proposal_view.render_detail(model, feedback or {}, render, LABELS)
+        if model["proposal"]["status"] == "approved":
+            try:
+                params = director_web.query(self.path.partition("?")[2], {"cursor"})
+                cursor = director_web.number(params.get("cursor", 0))
+            except (ValueError, director_web.Refusal):
+                return self.error_page(400)
+            director = director_web.Director(self.server.db_path, self.server.tenant, brand)
+            body += director_web.link(f"/brands/{brand}/proposals/{proposal_id}/execution-plan", "معاينة خطة التنفيذ")
+            body += director_web.history(db, director, proposal_id, cursor)
         return self.page(model["proposal"]["title"], body, status, self.brand_nav(brand, brands))
 
     def lifecycle_write(self, db, match, brands):
@@ -208,6 +219,13 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 return self.error_page(503)
             brands = dict(store.brands(db))
+            match = director_web.ROUTE.fullmatch(path)
+            if match:
+                route = director_web.ACTIONS.get((self.command, match[2], match[4]))
+                if route:
+                    if match[1] not in brands:
+                        return self.error_page(404)
+                    return director_web.handle(self, db, match, route, brands, self.path.partition("?")[2])
             if self.command == "GET" and path == "/":
                 cards = "".join(render("card", brand_id=escape(key), name=escape(name))
                                 for key, name in brands.items())
@@ -254,4 +272,11 @@ if __name__ == "__main__":
     args.db = args.db or str(ROOT / ".local" / filename)
     store.initialize(args.db, args.tenant)
     server = WorkspaceServer(("127.0.0.1", args.port), args.db, args.tenant)
-    server.serve_forever()
+    worker = Worker(args.db, args.tenant)
+    worker.start()
+    try:
+        server.serve_forever()
+    finally:
+        worker.stopped.set()
+        worker.join()
+        server.server_close()
