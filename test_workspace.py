@@ -157,7 +157,7 @@ class MigrationTest(TestCase):
         with store.database(self.path) as db:
             self.assertEqual(dict(store.brands(db))["royal-fit-hub"], "Synthetic")
             self.assertEqual([tuple(row) for row in store.proposals(db, "royal-fit-hub")],
-                             [(7, "royal-fit-hub", "test", "saved", "draft")])
+                             [(7, "royal-fit-hub", "test", "saved", "draft", 0)])
 
     def test_unknown_schemas_and_references(self):
         original = self.path.read_bytes()

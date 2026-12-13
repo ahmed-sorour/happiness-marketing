@@ -71,6 +71,8 @@ def initialize_lifecycle(db):
         requested_by TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('open','resolved')),
         PRIMARY KEY(proposal_id,version),
         FOREIGN KEY(proposal_id,version) REFERENCES proposal_version)""")
+    if "created_at" not in {row["name"] for row in db.execute("PRAGMA table_info(change_request)")}:
+        db.execute("ALTER TABLE change_request ADD COLUMN created_at TEXT")
     db.execute("""CREATE TABLE IF NOT EXISTS approval(
         id INTEGER PRIMARY KEY, proposal_id INTEGER NOT NULL, version INTEGER NOT NULL,
         approver TEXT NOT NULL, approved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -119,7 +121,8 @@ def brands(db):
 
 
 def proposals(db, brand_id):
-    return db.execute("SELECT * FROM proposal WHERE brand_id=? AND status='draft' ORDER BY id DESC", (brand_id,))
+    return db.execute("""SELECT p.*, coalesce((SELECT max(version) FROM proposal_version
+        WHERE proposal_id=p.id),0) AS version FROM proposal p WHERE brand_id=? ORDER BY id DESC""", (brand_id,))
 
 
 class FieldErrors(ValueError):
@@ -128,14 +131,18 @@ class FieldErrors(ValueError):
         super().__init__(errors)
 
 
+def validate_characters(field, value):
+    for char in value:
+        if field in ("brief", "comment") and char in "\r\n\t":
+            continue
+        if unicodedata.category(char) == "Cc" or unicodedata.bidirectional(char) in {"RLO", "LRO"}:
+            raise ValueError("Unsafe character")
+
+
 def validate_text(title, brief):
     errors = {}
     for field, value, limit in (("title", title, 120), ("brief", brief, 3000)):
-        for char in value:
-            if field == "brief" and char in "\r\n\t":
-                continue
-            if unicodedata.category(char) == "Cc" or unicodedata.bidirectional(char) in {"RLO", "LRO"}:
-                raise ValueError("Unsafe character")
+        validate_characters(field, value)
         if not value.strip():
             errors[field] = field + "_required"
         elif len(value.strip()) > limit:

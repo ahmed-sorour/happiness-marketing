@@ -11,7 +11,7 @@ from test_workspace import WorkspaceFixture
 class LifecycleTest(WorkspaceFixture, TestCase):
     def setUp(self):
         super().setUp()
-        self.headers = {"Origin": self.base, "Content-Type": "application/x-www-form-urlencoded"}
+        self.headers = {"Accept": "application/json", "Origin": self.base, "Content-Type": "application/x-www-form-urlencoded"}
         status, _ = self.exchange(body=b"title=Synthetic&brief=Initial", **self.headers)
         self.assertEqual(status, 303)
 
@@ -43,7 +43,7 @@ class LifecycleTest(WorkspaceFixture, TestCase):
         proposal, versions, comments, approvals, tasks = self.state()
         self.assertEqual(proposal[0][-1], "approved")
         self.assertEqual([v[2:4] for v in versions], [("Synthetic", "Initial"), ("Revised", "Revision")])
-        self.assertEqual(comments[0][-1], "resolved")
+        self.assertEqual(comments[0][4], "resolved")
         self.assertEqual(len(approvals), 1)
         self.assertEqual(approvals[0][:4], (json.loads(data)["approval_id"], 1, 2, "fixture-pilot-operator"))
         self.assertEqual(sorted(t[2] for t in tasks), ["copy", "design", "video", "voice"])
@@ -93,3 +93,62 @@ class LifecycleTest(WorkspaceFixture, TestCase):
         self.assertNotIn(str(failure), body)
         self.assertEqual(self.state(), before)
         self.assertEqual(self.post(0, "submit")[0], 200)
+
+    def test_detail_and_browser_contract(self):
+        self.headers.pop("Accept")
+        path = "/brands/royal-fit-hub/proposals/1"
+        self.assertIn(path, self.request("/brands/royal-fit-hub"))
+        self.assertIn("/versions/0/submit", self.request(path))
+        self.assertEqual(self.post(0, "submit")[0], 303)
+        listing = self.request("/brands/royal-fit-hub")
+        self.assertIn(path, listing)
+        self.assertIn('data-status="in_review"', listing)
+        self.assertIn("/versions/1/approve", self.request(path))
+        self.assertEqual(self.post(1, "request-changes", comment="<edit>")[0], 303)
+        revision = self.request(path)
+        self.assertIn("&lt;edit&gt;", revision)
+        self.assertIn("/versions/1/resubmit", revision)
+        code, body = self.post(1, "resubmit", title=" ", brief="<keep>")
+        self.assertEqual(code, 400)
+        self.assertIn("&lt;keep&gt;", body)
+        self.assertIn("أدخل العنوان.", body)
+        self.assertEqual(self.post(1, "resubmit", title="Revised", brief="New")[0], 303)
+        code, body = self.post(1, "request-changes", comment="<keep>")
+        self.assertEqual(code, 409)
+        self.assertIn('data-conflict="stale_version"', body)
+        self.assertIn("&lt;keep&gt;", body)
+        self.assertIn("/versions/2/approve", body)
+        self.assertEqual(self.post(2, "approve")[0], 303)
+        page = self.request(path)
+        self.assertIn("Synthetic", page)
+        self.assertIn("Revised", page)
+        self.assertIn("fixture-pilot-operator", page)
+        self.assertEqual(page.count('/advance"'), 4)
+        code, body = self.post(2, "request-changes", comment="<unsaved>")
+        self.assertEqual(code, 409)
+        self.assertIn('data-conflict="invalid_transition"', body)
+        self.assertIn("&lt;unsaved&gt;", body)
+        self.assertNotIn("/versions/2/approve", body)
+        missing = self.exchange(path + "9", None)
+        self.assertEqual(missing[0], 404)
+        for brand in ("maktab-almotakhasis", "sample-studio"):
+            self.assertEqual(self.exchange(f"/brands/{brand}/proposals/1", None), missing)
+
+    def test_comment_validation_and_scoped_failure(self):
+        self.assertEqual(self.post(0, "submit")[0], 200)
+        for comment, expected in (("", "comment_required"), ("x"*3001, "comment_too_long")):
+            code, body = self.post(1, "request-changes", comment=comment)
+            self.assertEqual(code, 400)
+            self.assertEqual(json.loads(body)["field_errors"], {"comment": expected})
+        self.headers.pop("Accept")
+        before = self.state()
+        with store.database(self.path) as db:
+            db.execute("""CREATE TRIGGER fail_comment BEFORE INSERT ON change_request
+                          BEGIN SELECT RAISE(ABORT,'Fixture failure'); END""")
+        code, body = self.post(1, "request-changes", comment="<keep>")
+        self.assertEqual(code, 503)
+        self.assertIn("لم يُحفظ", body)
+        self.assertIn("أعد المحاولة", body)
+        self.assertIn("&lt;keep&gt;", body)
+        self.assertIn("/versions/1/request-changes", body)
+        self.assertEqual(before, self.state())

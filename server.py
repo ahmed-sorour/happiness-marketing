@@ -8,29 +8,32 @@ from string import Template
 from urllib.parse import parse_qs
 
 import lifecycle
+import proposal_view
 import store
 
 ROOT = Path(__file__).resolve().parent
 UI = ROOT / "ui"
 DEFAULTS = {
+    **proposal_view.DEFAULTS,
     "error": "<p role='alert'>$status_code — $heading</p><p>$message</p>",
     "form_errors": "<p role='alert'>$title_error $brief_error</p>",
     "proposals_empty": "<p>لا توجد مقترحات بعد.</p>",
     "brand_nav_item": '<a href="/brands/$brand_id" aria-current="$current">$name</a> ',
 }
 LABELS = {
+    **proposal_view.LABELS,
     "title_required": "أدخل العنوان.",
     "brief_required": "أدخل الموجز.",
     "title_too_long": "الحد الأقصى للعنوان 120 حرفًا.",
     "brief_too_long": "الحد الأقصى للموجز 3000 حرف.",
 }
 if (UI / "labels.json").exists():
-    LABELS.update(json.loads((UI / "labels.json").read_text()))
+    LABELS.update(json.loads((UI / "labels.json").read_text(encoding="utf-8")))
 
 
 def render(template_name, **fields):
     path = UI / f"{template_name}.html"
-    source = path.read_text() if path.exists() else DEFAULTS[template_name]
+    source = path.read_text(encoding="utf-8") if path.exists() else DEFAULTS[template_name]
     # Supply slots missing from the original flat templates until #4 lands.
     slots = Template(source).get_identifiers()
     if template_name == "brand" and "title_value" not in slots:
@@ -39,6 +42,10 @@ def render(template_name, **fields):
         ).replace("</textarea>", "$brief_value</textarea>")
     if template_name == "page" and "brand_nav" not in slots:
         source = source.replace("<main>", "<main>$brand_nav")
+    if template_name == "proposal" and "status_label" not in slots:
+        # PR #4's card hardcodes draft. Supply the lifecycle card until C2 lands.
+        source = ('<article class="proposal-item"><h3><a href="$detail_url"><bdi>$title</bdi></a></h3>'
+                  '<p><bdi>$brief</bdi></p><span data-status="$status">$status_label · $version</span></article>')
     return Template(source).substitute(fields)
 
 
@@ -78,12 +85,12 @@ class Handler(BaseHTTPRequestHandler):
             and self.headers.get_content_type() == "application/x-www-form-urlencoded"
         )
 
-    def read_form(self, names=("title", "brief")):
+    def read_form(self, names=("title", "brief"), *, allow_empty=False):
         sizes = self.headers.get_all("Content-Length", [])
         if "Transfer-Encoding" in self.headers or len(sizes) != 1 or not re.fullmatch("[0-9]+", sizes[0]):
             raise ValueError
         size = int(sizes[0])
-        if not 0 <= size <= 50000 or (names and not size):
+        if not 0 <= size <= 50000 or (not size and not allow_empty):
             raise ValueError
         raw = self.rfile.read(size)
         if len(raw) != size or re.search(rb"%(?![0-9a-fA-F]{2})", raw):
@@ -101,7 +108,9 @@ class Handler(BaseHTTPRequestHandler):
         nav = "".join(render("brand_nav_item", brand_id=escape(key), name=escape(name),
                              current="page" if key == brand else "false")
                       for key, name in brands.items())
-        rows = "".join(render("proposal", title=escape(row["title"]), brief=escape(row["brief"]))
+        rows = "".join(render("proposal", **proposal_view.scalars(row), proposal_id=row["id"],
+                              status_label=escape(LABELS["status." + row["status"]]),
+                              detail_url=f"/brands/{brand}/proposals/{row['id']}")
                        for row in store.proposals(db, brand))
         body = render("brand", brand_id=escape(brand), name=escape(brands[brand]),
                       proposals=rows or render("proposals_empty"),
@@ -111,28 +120,69 @@ class Handler(BaseHTTPRequestHandler):
                       form_errors=render("form_errors", **messages) if errors else "", **messages)
         self.page(brands[brand], body, 400 if errors else 200, nav)
 
-    def lifecycle_write(self, db, match):
-        brand, proposal_id, version, action, kind = match.groups()
-        fields_for_action = {"resubmit": ("title", "brief"), "request-changes": ("comment",)}
-        names = ("status",) if kind else fields_for_action.get(action, ())
-        try:
-            fields = self.read_form(names)
-            if set(fields) != set(names):
-                raise ValueError
-            result = lifecycle.transition(db, self.server.tenant, brand, int(proposal_id),
-                                          int(version), action, fields, kind)
-        except LookupError:
-            return self.error_page(404)
-        except lifecycle.Conflict:
-            return self.error_page(409)
-        except ValueError:
-            return self.error_page(400)
+    def wants_json(self):
+        return any(part.strip().lower() == "application/json"
+                   for part in self.headers.get("Accept", "").split(","))
+
+    def json_response(self, result, status=200):
         data = json.dumps(result).encode()
-        self.send_response(200)
+        self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
+
+    def proposal_page(self, db, brand, proposal_id, status=200, feedback=None):
+        model = proposal_view.detail(db, brand, proposal_id)
+        if model is None:
+            return self.error_page(404)
+        if feedback and self.wants_json():
+            current = model["versions"][0]["version"] if model["versions"] else 0
+            return self.json_response(dict(feedback, version=current, current_version=current,
+                                           status=model["proposal"]["status"]), status)
+        body = proposal_view.render_detail(model, feedback or {}, render, LABELS)
+        return self.page(model["proposal"]["title"], body, status)
+
+    def lifecycle_write(self, db, match):
+        brand, proposal_id, version, action, kind = match.groups()
+        if not db.execute("SELECT 1 FROM proposal WHERE id=? AND brand_id=?", (proposal_id, brand)).fetchone():
+            return self.error_page(404)
+        fields_for_action = {"resubmit": ("title", "brief"), "request-changes": ("comment",)}
+        names = ("status",) if kind else fields_for_action.get(action, ())
+        try:
+            fields = self.read_form(names, allow_empty=True)
+            if kind and "status" not in fields:
+                raise ValueError
+            for name in names:
+                fields.setdefault(name, "")
+                store.validate_characters(name, fields[name])
+        except ValueError:
+            return self.error_page(400)
+        feedback = dict(values=fields, field_errors={}, conflict="")
+        try:
+            result = lifecycle.transition(db, self.server.tenant, brand, int(proposal_id),
+                                          int(version), action, fields, kind)
+        except LookupError:
+            return self.error_page(404)
+        except lifecycle.Conflict as exc:
+            status = 409
+            feedback.update(conflict=str(exc), notice="conflict." + str(exc))
+        except store.FieldErrors as exc:
+            status = 400
+            feedback.update(field_errors=exc.errors, notice="invalid_fields")
+        except ValueError:
+            return self.error_page(400)
+        except store.sqlite3.DatabaseError:
+            status = 503
+            feedback.update(notice="failure", action=action)
+        else:
+            if self.wants_json():
+                return self.json_response(result)
+            self.send_response(303)
+            self.send_header("Location", f"/brands/{brand}/proposals/{proposal_id}")
+            self.end_headers()
+            return
+        return self.proposal_page(db, brand, proposal_id, status, feedback)
 
     def do_GET(self):
         self.dispatch()
@@ -160,6 +210,10 @@ class Handler(BaseHTTPRequestHandler):
                 cards = "".join(render("card", brand_id=escape(key), name=escape(name))
                                 for key, name in brands.items())
                 return self.page("البراندات", cards)
+            if self.command == "GET":
+                detail = re.fullmatch(r"/brands/([a-z-]+)/proposals/([1-9][0-9]{0,17})", path)
+                if detail and detail[1] in brands:
+                    return self.proposal_page(db, detail[1], detail[2])
             if self.command == "POST":
                 route = re.fullmatch(
                     r"/brands/([a-z-]+)/proposals/([1-9][0-9]{0,17})/versions/(0|[1-9][0-9]{0,17})/"
