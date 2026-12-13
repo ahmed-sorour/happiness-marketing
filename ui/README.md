@@ -8,6 +8,7 @@ ui/
   docs/            information-architecture.md · user-journeys.md · design-system.md · decisions.md · integration.md
   static/          tokens.css (design tokens) · app.css (components; imports tokens.css)
   prototype/       clickable prototype of journey J1 (AR/EN, RTL/LTR) — synthetic data only
+  prototype/wp5/   WP5 Marketing Director workspace prototype (AR/EN) on a fixture simulator of director.py — design only, not wired
   tools/           render_preview.py (contract composition + checks, --write-css) · check_server_integration.py (real server + its suite) · check_server_parity.cjs (prototype vs server.py) · check_prototype.cjs (UI + axe)
 ```
 
@@ -56,3 +57,9 @@ Needs `playwright`; the axe and template-preview arguments are optional (`npm i 
 - Prototype of J1 plus B1–B8 behaviours (incl. stale-version conflict and repeat-approval no-op; task kinds copy/design/video/voice): ready for product review. **All data is invented.**
 - WP3 lifecycle screens (proposal page, change requests, approval, production tasks, 409 / 400 / 503 states): **wired** in `ui/{name}.html` and `ui/labels.json` on the C1–C8 contract and the M1–M7/C9 wiring agreement (PR #5, merged to `main` @ `8f1c582`); verified directly on the integrated server (`docs/wp3-wiring.md` §0). The brand page lists every proposal with its status and a detail link (C2).
 - Other modules: IA and journeys documented; UI not started.
+
+## WP5 Director workspace (design only)
+The design and the binding findings on Draft #10 are in `docs/wp5-director-ux.md`. To view the prototype, serve `ui/` and open `http://localhost:8766/prototype/wp5/?s=retrying&lang=ar#/run`. Check it with:
+```bash
+node ui/tools/check_wp5.cjs http://localhost:8766 /tmp/wp5-shots path/to/axe.min.js
+```
