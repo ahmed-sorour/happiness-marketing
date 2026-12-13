@@ -3,8 +3,8 @@
 Mirrors the canonical contract and server composition on draft PR #1 at
 b839f47f8cb9744065e00b8f34bfaee69c61f956 (docs/FRONTEND_CONTRACTS.md, server.py):
 string.Template.substitute (strict), scalars escaped once, fragments composed from
-ui/ templates, field messages from ui/labels.json. It renders the staged templates in
-ui/templates/ with synthetic fixtures, asserts the properties the UI relies on, and
+ui/ templates, field messages from ui/labels.json. It renders the live templates in
+ui/ with synthetic fixtures, asserts the properties the UI relies on, and
 writes static previews.
 
 Usage:
@@ -21,7 +21,7 @@ from pathlib import Path
 from string import Template
 
 UI = Path(__file__).resolve().parent.parent
-TPL = UI / "templates"  # staging; final location is ui/{name}.html and ui/labels.json
+TPL = UI  # live server templates: ui/{name}.html and ui/labels.json
 LABELS = json.loads((TPL / "labels.json").read_text(encoding="utf-8"))
 CSS_START = "/* inline-css:start"
 CSS_END = "/* inline-css:end */"

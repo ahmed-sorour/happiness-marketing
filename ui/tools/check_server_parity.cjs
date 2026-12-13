@@ -1,15 +1,14 @@
 /* Parity check: the prototype's server-page renderer (HM_SERVER in prototype/app.js) against the real server.py.
-   Usage: node ui/tools/check_server_parity.cjs PROTOTYPE_BASE_URL SERVER_BASE_URL [staged|live]
-   PROTOTYPE_BASE_URL serves ui/ (python3 -m http.server -d ui 8765). SERVER_BASE_URL is PR #1's server.py on a
-   fresh database (python3 server.py --db /tmp/x.sqlite3 --port 3101), started with the same templates the prototype
-   reads: for "staged", copy ui/templates/*.html into that checkout's ui/; for "live", leave its ui/*.html as they are
-   and serve a ui/ whose top-level *.html are that checkout's. Sends one request sequence to both and compares
-   status, Location and body byte for byte. Requires the `playwright` package. */
+   Usage: node ui/tools/check_server_parity.cjs PROTOTYPE_BASE_URL SERVER_BASE_URL
+   PROTOTYPE_BASE_URL serves ui/ (python3 -m http.server -d ui 8765). SERVER_BASE_URL is server.py from the same
+   checkout on a fresh database (python3 server.py --db /tmp/x.sqlite3 --port 3101), so both read the same
+   ui/*.html and ui/labels.json. Sends one request sequence to both and compares status, Location and body byte
+   for byte; also fails if the server composition takes any compatibility fallback. Requires `playwright`. */
 const http = require("http");
 const { chromium } = require("playwright");
 
-const [protoBase, serverBase, mode = "staged"] = process.argv.slice(2);
-if (!protoBase || !serverBase) { console.error("usage: PROTOTYPE_BASE_URL SERVER_BASE_URL [staged|live]"); process.exit(2); }
+const [protoBase, serverBase] = process.argv.slice(2);
+if (!protoBase || !serverBase) { console.error("usage: PROTOTYPE_BASE_URL SERVER_BASE_URL"); process.exit(2); }
 const srv = new URL(serverBase);
 const host = `${srv.hostname}:${srv.port}`;
 
@@ -53,7 +52,7 @@ const STEPS = [
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage();
-  await page.goto(`${protoBase}/prototype/index.html${mode === "live" ? "?tpl=live" : ""}#/`);
+  await page.goto(`${protoBase}/prototype/index.html#/`);
   await page.evaluate(() => window.HM_SERVER.reset(true));
   let failures = 0; const fallbacks = new Set();
   for (const [method, path, body] of STEPS) {
@@ -72,7 +71,8 @@ const STEPS = [
   const a = await send("GET", "/brands/sample-studio"), b = await send("GET", "/brands/nope");
   console.log((a.html === b.html ? "PASS" : "FAIL") + " identical 404 for unknown and inaccessible brands");
   if (a.html !== b.html) failures++;
-  console.log(`fallbacks taken (${mode}): ${[...fallbacks].join(", ") || "none"}`);
+  console.log((fallbacks.size ? "FAIL" : "PASS") + ` fallbacks taken: ${[...fallbacks].join(", ") || "none"}`);
+  if (fallbacks.size) failures++;
   await browser.close();
   console.log(failures ? `${failures} FAILED` : "all identical");
   process.exit(failures ? 1 : 0);

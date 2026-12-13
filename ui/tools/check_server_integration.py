@@ -1,7 +1,7 @@
-"""Run the staged ui/templates against a real server checkout, without modifying it.
+"""Run this branch's ui/ templates against a real server checkout, without modifying it.
 
 Copies SERVER_CHECKOUT (e.g. a worktree of foundation/tenant-workspaces) to a temp dir,
-overlays ui/templates/*.html -> ui/ and ui/templates/labels.json -> ui/labels.json,
+overlays this branch's ui/*.html and ui/labels.json onto its ui/,
 runs the server's own test suite there, then starts server.py and checks the rendered
 pages over HTTP. Pages are saved to OUT_DIR for screenshots/axe (check_prototype.cjs).
 
@@ -40,13 +40,13 @@ def main(checkout: Path, out: Path) -> int:
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp) / "srv"
         shutil.copytree(checkout, work, ignore=shutil.ignore_patterns(".git", ".local", "__pycache__"))
-        for f in (UI / "templates").glob("*.html"):
+        for f in UI.glob("*.html"):
             shutil.copy(f, work / "ui" / f.name)
-        shutil.copy(UI / "templates" / "labels.json", work / "ui" / "labels.json")
+        shutil.copy(UI / "labels.json", work / "ui" / "labels.json")
 
         tests = subprocess.run([sys.executable, "-m", "unittest"], cwd=work, capture_output=True, text=True)
         summary = [line for line in tests.stderr.splitlines() if line.startswith(("Ran ", "OK", "FAILED"))]
-        check(tests.returncode == 0, "server test suite passes with staged templates: " + " / ".join(summary))
+        check(tests.returncode == 0, "server test suite passes with ui/ templates: " + " / ".join(summary))
 
         port = free_port()
         host = f"127.0.0.1:{port}"
@@ -83,7 +83,7 @@ def main(checkout: Path, out: Path) -> int:
             for name, (code, doc) in pages.items():
                 check(code == status[name], f"{name}: HTTP {code} (expected {status[name]})")
                 body = re.sub(r"<style>.*?</style>", "", doc, flags=re.S)
-                check("inline-css:start" in doc, f"{name}: served through staged page.html")
+                check("inline-css:start" in doc, f"{name}: served through ui/page.html")
                 check(body.count("<h1") == 1, f"{name}: exactly one h1")
                 check(not re.search(r"<header[^>]*>(?:(?!<ul).)*<li", body, re.S), f"{name}: nav items inside a list")
                 (out / f"srv-{name}.html").write_text(doc, encoding="utf-8")
@@ -92,7 +92,7 @@ def main(checkout: Path, out: Path) -> int:
             check("موجز &lt;keep&gt; &amp; &quot;q&quot;" in b400, "A1 submitted brief preserved and escaped")
             check('id="form-errors"' in b400 and b400.count('aria-invalid="true"') == 2, "A1/A2 summary + only title marked invalid (css selector counts once)")
             import json
-            labels = json.loads((UI / "templates" / "labels.json").read_text(encoding="utf-8"))
+            labels = json.loads((UI / "labels.json").read_text(encoding="utf-8"))
             check(labels["title_required"] in b400, "A2 title_required message rendered")
             long400 = get("/brands/royal-fit-hub/proposals", "POST", urlencode({"title": "ع" * 121, "brief": "x"}), **form)[1]
             check(labels["title_too_long"] in long400, "A2 title_too_long message comes from ui/labels.json (differs from server default)")
@@ -101,8 +101,8 @@ def main(checkout: Path, out: Path) -> int:
                 body = re.sub(r"<style>.*?</style>", "", pages[name][1], flags=re.S)
                 leaked = [m for m in ("royal-fit-hub", "Royal Fit Hub", "maktab-almotakhasis", "مكتب المتخصص", "sample-studio", "Synthetic Studio", "/brands/") if m in body]
                 check(not leaked, f"A3 {name} free of brand data" + (f" (found {leaked})" if leaked else ""))
-                check('class="state"' in body, f"A3 {name} uses staged error.html (not the server fallback)")
-            check("لا توجد مسودات بعد" in get("/brands/maktab-almotakhasis")[1], "A4 empty state from staged proposals_empty.html")
+                check('class="state"' in body, f"A3 {name} uses ui/error.html (not the server fallback)")
+            check("لا توجد مسودات بعد" in get("/brands/maktab-almotakhasis")[1], "A4 empty state from ui/proposals_empty.html")
             check('aria-current="page"><bdi>Royal Fit Hub' in pages["brand"][1], "A5 nav marks current brand")
         finally:
             proc.terminate()

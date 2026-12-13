@@ -340,8 +340,7 @@
   // compatibility fallbacks (DEFAULTS for missing partials, built-in LABELS, legacy slot injection),
   // and records every fallback it takes so ui/docs/integration.md can report binding status.
   // Routes: #/server/ · #/server/brands/{id} · #/server/{anything else} → 404.
-  // Template source: ?tpl=staged (default, ui/templates/ = the files that move to ui/{name}.html)
-  // or ?tpl=live (PR #1's current ui/*.html baseline).
+  // Template source: the live server templates, ui/{name}.html and ui/labels.json.
   var SERVER = (function () {
     var KEY = "hm-server-v1";
     // server.py DEFAULTS, LABELS and error headings, verbatim.
@@ -378,7 +377,7 @@
     function commit(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* private mode */ } }
     function reset(empty) { commit(empty ? { proposals: [], nextId: 1 } : { proposals: SEED.slice(), nextId: 3 }); }
 
-    function dir() { return /[?&]tpl=live\b/.test(location.search) ? "../" : "../templates/"; }
+    function dir() { return "../"; }
     function load(d) {
       d = d || dir();
       if (sources[d]) return Promise.resolve(sources[d]);
@@ -572,7 +571,7 @@
       last = res;
       var bar = document.getElementById("server-bar");
       bar.innerHTML = '<a href="#/">' + esc(t("srv.back")) + "</a> · <strong>" + esc(t("srv.title")) + '</strong> · <span dir="ltr"><code>' + esc(label) +
-        "</code> → <code data-http>" + res.status + "</code> · " + esc(t("srv.tpl")) + " <code>" + esc(res.templates === "../" ? "ui/" : "ui/templates/") + "</code> · " +
+        "</code> → <code data-http>" + res.status + "</code> · " + esc(t("srv.tpl")) + " <code>" + "ui/" + "</code> · " +
         esc(t("srv.fallbacks")) + " <code data-fallbacks>" + esc(res.trace.length ? res.trace.join(", ") : t("srv.none")) + "</code></span>";
       document.getElementById("server-frame").srcdoc = res.html;
     }

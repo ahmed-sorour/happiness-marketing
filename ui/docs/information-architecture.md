@@ -62,7 +62,7 @@ Side-nav groups follow the lifecycle (Brand intelligence → … → Optimizatio
 ## 4. Routes
 
 ### Implemented by contract v1 (server-rendered, Arabic)
-Canonical bindings: `docs/FRONTEND_CONTRACTS.md` (PR #1); UI mapping in `integration.md` §2. Templates staged in `ui/templates/`.
+Canonical bindings: `docs/FRONTEND_CONTRACTS.md` (PR #1); UI mapping in `integration.md` §2. Templates live in `ui/` (wired after PR #1 merged).
 | Route | Body template |
 |---|---|
 | `GET /` | joined `card.html` |
