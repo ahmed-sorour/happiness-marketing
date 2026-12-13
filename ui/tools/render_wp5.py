@@ -138,11 +138,7 @@ def nav() -> str:
 
 
 def document(lang: str, title: str, body: str, status: int = 200) -> str:
-    doc = live.page(title, body, status, nav())
-    if lang == "en":
-        # Stand-in for the page-level language binding (coordination item 2: page.html gains $lang/$dir/$title_suffix).
-        doc = doc.replace('<html lang="ar" dir="rtl">', '<html lang="en" dir="ltr">', 1).replace(" · مساحة التسويق</title>", " · Marketing workspace</title>", 1)
-    return doc
+    return live.page(title, body, status, nav(), lang=lang)
 
 
 def main(out: Path) -> int:

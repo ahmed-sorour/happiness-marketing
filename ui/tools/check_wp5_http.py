@@ -283,7 +283,7 @@ def run_language(lang, work, tmp, out, check):
               f"{lang} run: the local worker finished it; no refresh, no cancel ({status(b)})")
         check(re.search(r'<progress[^>]*max="6" value="6"', b) and len(arts) == 6, f"{lang} run: 6/6 steps, 6 artifacts")
         estimate = re.search(r'<span class="small">([^<]*)</span><span class="metric-value', b)
-        check(">$0<" in b and estimate and estimate.group(1) in (html.escape(L("director.usage.estimate")), html.escape(catalog_ar("director.usage.estimate"))) and len(re.findall(r'<tr data-unknown="false" data-state="success"', b)) == 6,
+        check(">$0<" in b and estimate and estimate.group(1) == html.escape(L("director.usage.estimate")) and len(re.findall(r'<tr data-unknown="false" data-state="success"', b)) == 6,
               f"{lang} usage: actual $0, full estimate, six measured attempts")
         check('<p class="rn-detail"></p>' in b and f'href="{PLAN}"' in b, f"{lang} run: success notice without failure detail, new-plan link")
         check(all(f'href="#artifact-{k}"' in b for k in arts), f"{lang} artifacts: each step links to its artifact")
