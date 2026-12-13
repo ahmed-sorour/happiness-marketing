@@ -21,6 +21,10 @@ def require(condition, status, reason):
         raise Refusal(status, reason)
 
 
+def validate_ids(*values, minimum=1):
+    require(all(type(v) is int and minimum <= v <= 2**63-1 for v in values),400,"invalid_reference")
+
+
 class Director:
     def __init__(self, path, tenant, brand, *, clock=time.time):
         self.path, self.tenant, self.brand = path, tenant, brand
@@ -58,6 +62,8 @@ class Director:
                 generation, operation, reason, int(self.clock()), correlation or uuid.uuid4().hex))
 
     def plan(self, db, proposal, version, approval, ceiling):
+        validate_ids(proposal,approval)
+        validate_ids(version,minimum=0)
         require(type(ceiling) is int and 0 < ceiling <= 1_000_000, 400, "invalid_ceiling")
         row = db.execute("SELECT status FROM proposal WHERE id=? AND brand_id=?", (proposal,self.brand)).fetchone()
         require(row, 404, "unknown")
@@ -101,6 +107,10 @@ class Director:
         return result
 
     def authorize(self, proposal, version, approval, digest, key, ceiling=100_000):
+        require(isinstance(digest,str) and len(digest)<=128,400,"invalid_digest")
+        validate_ids(proposal,approval)
+        validate_ids(version,minimum=0)
+        require(type(ceiling) is int and 0<ceiling<=1_000_000,400,"invalid_ceiling")
         with self.transaction("authorize") as db:
             def issue():
                 plan = self.plan(db,proposal,version,approval,ceiling)
@@ -113,6 +123,7 @@ class Director:
             return self.command(db,"authorize",key,[proposal,version,approval,digest,ceiling],issue)
 
     def grant(self, db, grant):
+        validate_ids(grant)
         row = db.execute("""SELECT g.*, EXISTS(SELECT 1 FROM grant_revocation WHERE grant_id=g.id) revoked
             FROM execution_grant g JOIN approval a ON a.id=g.approval_id JOIN proposal p ON p.id=a.proposal_id
             WHERE g.id=? AND g.tenant=? AND g.brand=? AND p.brand_id=g.brand""",
@@ -155,6 +166,7 @@ class Director:
             return self.command(db,"start",key,grant_id,create)
 
     def context(self, db, run):
+        validate_ids(run)
         row = db.execute("""SELECT r.* FROM execution_run r JOIN execution_grant g ON g.id=r.grant_id
             WHERE r.id=? AND g.tenant=? AND g.brand=?""",(run,self.tenant,self.brand)).fetchone()
         require(row,404,"unknown")
@@ -270,6 +282,7 @@ class Director:
             return token, content, deadline
 
     def complete(self, run, token, result):
+        require(isinstance(token,str) and 0<len(token)<=128,400,"invalid_claim")
         with self.transaction("complete") as db:
             row,grant,plan = self.context(db,run)
             a = db.execute("SELECT * FROM execution_attempt WHERE run=? AND claim=?",(run,token)).fetchone()
@@ -294,7 +307,8 @@ class Director:
                 observed = result.observed_usage
                 if observed is not None:
                     if (isinstance(observed,tuple) and len(observed)==2 and
-                        all(type(v) is int and v>=0 for v in observed) and sum(observed)<=a["reserved"]):
+                        all(type(v) is int and v>=0 for v in observed) and
+                        observed[0] <= fixture.tokens(content) and observed[1] <= plan["policy"]["output_tokens"]):
                         usage = observed
                     else:
                         reason = "invalid_output"
@@ -324,7 +338,7 @@ class Director:
         return self.inspect(run)
 
     def inspect(self, run, cursor=0, limit=100):
-        require(type(cursor) is int and cursor>=0 and type(limit) is int and 1<=limit<=100,400,"pagination")
+        require(type(cursor) is int and 0<=cursor<=2**63-1 and type(limit) is int and 1<=limit<=100,400,"pagination")
         with self.transaction("inspect",write=False) as db:
             row,grant,plan = self.context(db,run)
             def records(table, order):

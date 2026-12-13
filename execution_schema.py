@@ -40,8 +40,10 @@ def initialize(db):
             operation = op
             when = ""
             if table == "production_task" and op == "UPDATE":
-                operation += " OF id, approval_id, kind"
+                when = "WHEN NEW.id != OLD.id OR NEW.approval_id != OLD.approval_id OR NEW.kind != OLD.kind"
             if table == "execution_attempt":
                 when = "WHEN OLD.status != 'running'" if op == "UPDATE" else ""
+            if table == "production_task" and op == "UPDATE":
+                db.execute("DROP TRIGGER IF EXISTS wp4_production_task_UPDATE")
             db.execute(f"""CREATE TRIGGER IF NOT EXISTS wp4_{table}_{op} BEFORE {operation} ON {table}
                 {when} BEGIN SELECT RAISE(ABORT,'Immutable execution identity or record'); END""")

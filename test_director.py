@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
 
 import director_fixture as f
 import lifecycle
@@ -130,6 +131,7 @@ class LedgerTest(TestCase):
         state = self.drain(1)
         self.assertEqual(state["run"]["status"],"succeeded")
         self.assertEqual(len(state["artifacts"]),6)
+        self.denied(409,self.d.start,1,"terminal-unexpired")
         self.now+=5000
         self.assertEqual(self.d.start(1,"s"),1)
         self.denied(409,self.d.start,1,"unseen")
@@ -186,6 +188,7 @@ class LedgerTest(TestCase):
         self.assertEqual(self.count("execution_attempt"),0)
         self.assertEqual(f.estimate(100,20),14)
         for response in (f.TypedFailure("invalid_input",(0,0)),f.TypedFailure("deadline",(10**8,0)),
+                         f.TypedFailure("transient",(0,129)),
                          f.Result(dict(text="x"*513,format="research.fixture.v1",synthetic=True))):
             key = str(self.count("execution_run"))
             run = self.d.start(self.grant(key),key)
@@ -287,3 +290,22 @@ class LedgerTest(TestCase):
         self.assertEqual(sum(c is not None for c in claims),1)
         attempts = self.d.inspect(run)["attempts"]
         self.assertLessEqual(sum(a["reserved"] if a["status"]=="running" else a["charged"] for a in attempts),ceiling)
+
+    def test_invalid_config_rejected_on_authorization_path(self):
+        self.approve()
+        digest = self.d.preview(1,1,1)["digest"]
+        with patch.dict(f.REGISTRY,copy=f.Route("unknown","publish",("brief",))):
+            self.denied(403,self.d.authorize,1,1,1,digest,"invalid")
+        self.assertEqual(self.count("execution_grant"),0)
+
+    def test_identity_alias_and_malformed_references(self):
+        self.approve()
+        with store.database(self.path) as db:
+            for alias in ("id","rowid","_rowid_","oid"):
+                with self.assertRaises(sqlite3.IntegrityError):
+                    db.execute(f"UPDATE production_task SET {alias}=99 WHERE kind='design'")
+        for bad in ([1],True,10**30,-1):
+            self.denied(400,self.d.preview,bad,1,1)
+            self.denied(400,self.d.start,bad,"bad")
+            self.denied(400,self.d.inspect,bad)
+        self.denied(400,self.d.inspect,1,10**30)

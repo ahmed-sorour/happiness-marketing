@@ -4,6 +4,7 @@ import json
 import unicodedata
 from dataclasses import dataclass
 from graphlib import TopologicalSorter
+from types import MappingProxyType
 from typing import Protocol
 
 
@@ -14,14 +15,15 @@ class Route:
     parents: tuple = ()
 
 
-REGISTRY = {
+_APPROVED_ROUTES = MappingProxyType({
     "analyst": Route("analyst", "research.fixture"),
     "brief": Route("creative-director", "brief.fixture", ("analyst",)),
     "copy": Route("copy-specialist", "copy.draft", ("brief",)),
     "design": Route("design-specialist", "design.draft", ("brief",)),
     "video": Route("video-specialist", "video.draft", ("brief", "copy", "design")),
     "voice": Route("voice-specialist", "voice.draft", ("brief", "copy")),
-}
+})
+REGISTRY = dict(_APPROVED_ROUTES)
 PRODUCTION = {"copy", "design", "video", "voice"}
 POLICY = dict(registry="local-v1", graph="six-v1", adapter="fixture-v1", catalog="cedar-v1",
               tariff="fixture-usd-v1", seed=1, attempts=3, lease=30, output_tokens=128)
@@ -49,11 +51,11 @@ def digest(value):
 
 
 def graph(registry, tasks):
-    if set(registry) != set(REGISTRY) or set(tasks) != PRODUCTION or len(set(tasks.values())) != 4:
+    if set(registry) != set(_APPROVED_ROUTES) or set(tasks) != PRODUCTION or len(set(tasks.values())) != 4:
         raise ValueError("Incomplete or duplicate fixture routes")
     dependencies = {}
     for key, route in registry.items():
-        if route != REGISTRY[key] or set(route.parents) - registry.keys():
+        if route != _APPROVED_ROUTES[key] or set(route.parents) - registry.keys():
             raise ValueError("Unsupported capability or dependency")
         dependencies[key] = route.parents
     tuple(TopologicalSorter(dependencies).static_order())
