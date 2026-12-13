@@ -1,15 +1,15 @@
-"""WP3 proposal-lifecycle screens on synthetic fixtures (proposed bindings, not yet a contract).
+"""WP3 proposal-lifecycle screens on synthetic fixtures, composed as the canonical C1-C8 contract does.
 
-Renders the staged templates in ui/templates/wp3/ through the live ui/page.html, the same way
-server.py composes the A1-A7 pages (string.Template.substitute, scalars escaped once, fragments
-composed from templates), using the bindings proposed in ui/docs/wp3-wiring.md (C1-C8) against
-the lifecycle in draft PR #5 @ f382c4d. Nothing here talks to a server; all data is invented.
+Renders the staged templates in ui/templates/wp3/ through the live ui/page.html exactly as
+proposal_view.render_detail() and Handler.brand_page() compose them in draft PR #5 at CONTRACT_SHA
+(docs/FRONTEND_CONTRACTS.md "C1-C8 proposal reads and browser writes"): string.Template.substitute,
+scalars escaped once, server-built advance forms and retained-input fragments, ui/labels.json over the
+backend's Arabic defaults. No server is involved and all data is invented.
 
 Usage: python3 ui/tools/render_wp3.py OUT_DIR    render + check (exit 1 on failure)
 """
 from __future__ import annotations
 
-import copy
 import html
 import json
 import re
@@ -22,183 +22,202 @@ import render_preview as live  # noqa: E402  (live page.html, nav, generic error
 
 UI = live.UI
 WP3 = UI / "templates" / "wp3"
-LABELS = json.loads((WP3 / "labels.json").read_text(encoding="utf-8"))
-LIFECYCLE_SHA = "f382c4d830788bd52462a007a49de99aa5110b1f"
+CONTRACT_SHA = "31aca225aafa461f006563990ea1b843132f4c94"
 OPERATOR = "fixture-pilot-operator"  # store.FIXTURES["pilot"][0]: the only actor in the local fixture
 KINDS = ("copy", "design", "video", "voice")
-NEXT = {"todo": "in_progress", "in_progress": "done"}
 
-# Proposed bindings (ui/docs/wp3-wiring.md C1-C8). K = controlled token, S = escaped scalar, F = fragment.
-CONTRACT: dict[str, dict[str, str]] = {
-    "proposal_page.html": {
-        "brand_id": "K", "status": "K", "status_label": "S", "version": "K",
-        "version_count": "K", "brief": "S", "notice": "F", "actions": "F",
-        "versions": "F", "change_requests": "F", "approval": "F", "tasks": "F",
-    },
-    "proposal.html": {"brand_id": "K", "proposal_id": "K", "status": "K", "status_label": "S", "version": "K", "title": "S", "brief": "S"},
-    "version_item.html": {"version": "K", "title": "S", "brief": "S", "created_by": "S", "created_at": "K", "current": "K"},
-    "change_request_item.html": {"version": "K", "comment": "S", "requested_by": "S", "cr_status": "K", "cr_status_label": "S", "created_at": "K"},
-    "change_requests_empty.html": {},
-    "approval.html": {"approval_id": "K", "approved_version": "K", "approver": "S", "approved_at": "K"},
-    "tasks_pending.html": {},
-    "tasks.html": {"approved_version": "K", "task_rows": "F"},
-    "task_item.html": {"kind_label": "S", "owner": "S", "task_status": "K", "task_status_label": "S", "advance": "F"},
-    "task_advance.html": {"brand_id": "K", "proposal_id": "K", "version": "K", "kind": "K", "kind_label": "S", "next_status": "K", "next_status_label": "S"},
-    "task_final.html": {},
-    "actions_submit.html": {"brand_id": "K", "proposal_id": "K", "version": "K"},
-    "actions_review.html": {"brand_id": "K", "proposal_id": "K", "version": "K", "comment_value": "S", "comment_error": "S", "comment_invalid": "K"},
-    "actions_resubmit.html": {
-        "brand_id": "K", "proposal_id": "K", "version": "K", "next_version": "K", "title_value": "S", "brief_value": "S",
-        "title_error": "S", "brief_error": "S", "title_invalid": "K", "brief_invalid": "K",
-    },
-    "notice_stale.html": {"current_version": "K", "attempted_version": "K"},
-    "notice_invalid.html": {"status_label": "S"},
-    "notice_failed.html": {},
-    "notice_fields.html": {},
+# proposal_view.LABELS at CONTRACT_SHA (backend defaults), then ui/labels.json over them, as server.py does.
+BACKEND_LABELS = {
+    "status.draft": "مسودة", "status.in_review": "قيد المراجعة", "status.changes_requested": "طُلب تعديل", "status.approved": "معتمد",
+    "task_status.todo": "لم تبدأ", "task_status.in_progress": "قيد التنفيذ", "task_status.done": "مكتمل",
+    "kind.copy": "نص", "kind.design": "تصميم", "kind.video": "فيديو", "kind.voice": "صوت",
+    "conflict.stale_version": "وصلت نسخة أحدث. راجع الإصدار الحالي.", "conflict.invalid_transition": "لم يعد هذا الإجراء متاحًا.",
+    "retry": "أعد المحاولة", "failure": "لم يُحفظ. لم يتغيّر شيء.", "comment_required": "أدخل سبب التعديل.",
+    "comment_too_long": "الحد الأقصى للتعليق 3000 حرف.", "invalid_fields": "تحقق من الحقول.",
 }
-LABEL_KEYS = live.LABEL_KEYS | {"comment_required", "comment_too_long"} | {f"status.{s}" for s in ("draft", "in_review", "changes_requested", "approved")} \
-    | {"cr_status.open", "cr_status.resolved"} | {f"task_status.{s}" for s in ("todo", "in_progress", "done")} | {f"kind.{k}" for k in KINDS}
+UI_LABELS = json.loads((WP3 / "labels.json").read_text(encoding="utf-8"))
+LABELS = {**BACKEND_LABELS, **UI_LABELS}
+LABEL_KEYS = live.LABEL_KEYS | set(BACKEND_LABELS)
+
+# Bindings each template receives at CONTRACT_SHA. Row templates get every column of their row
+# (proposal_view.scalars) plus the listed extras. K = controlled token, S = escaped scalar, F = fragment.
+PROPOSAL_COLS = {"id": "K", "brand_id": "K", "title": "S", "brief": "S", "status": "K"}
+CONTRACT: dict[str, dict[str, str]] = {
+    "proposal.html": {**PROPOSAL_COLS, "proposal_id": "K", "status_label": "S", "version": "K", "detail_url": "K"},
+    "proposal_page.html": {
+        **PROPOSAL_COLS, "proposal_id": "K", "version": "K", "version_count": "K", "detail_url": "K", "status_label": "S",
+        "versions": "F", "change_requests": "F", "approval_id": "K", "approved_version": "K", "approver": "S", "approved_at": "K",
+        "tasks": "F", "actions": "F", "notice": "F",
+    },
+    "version_item.html": {"proposal_id": "K", "version": "K", "title": "S", "brief": "S", "created_by": "S", "created_at": "K"},
+    "change_request_item.html": {"proposal_id": "K", "version": "K", "comment": "S", "requested_by": "S", "status": "K", "created_at": "K"},
+    "task_item.html": {"id": "K", "approval_id": "K", "kind": "K", "owner": "S", "status": "K", "task_status": "K", "next_status": "K",
+                       "kind_label": "S", "task_status_label": "S", "advance_form": "F"},
+    "notice.html": {"conflict": "K", "current_version": "K", "message": "S", "retained": "F"},
+}
+ACTION_BINDINGS = {"action_base": "K", "version": "K", "submit_label": "S", "approve_label": "S", "request_changes_label": "S",
+                   "resubmit_label": "S", "comment_value": "S", "title_value": "S", "brief_value": "S",
+                   "comment_error": "S", "title_error": "S", "brief_error": "S"}
+for _name in ("actions_submit.html", "actions_review.html", "actions_resubmit.html"):
+    CONTRACT[_name] = dict(ACTION_BINDINGS)
+# Bindings the staged design depends on (a subset; unused extras are allowed by substitute()).
+REQUIRED = {
+    "proposal.html": {"detail_url", "title", "brief", "status", "status_label", "version"},
+    "proposal_page.html": {"status", "status_label", "version", "version_count", "brief", "versions", "change_requests", "tasks",
+                           "actions", "notice", "approval_id", "approved_version", "approver", "approved_at"},
+    "version_item.html": {"version", "title", "brief", "created_by", "created_at"},
+    "change_request_item.html": {"version", "comment", "requested_by", "status", "created_at"},
+    "task_item.html": {"kind_label", "owner", "task_status", "task_status_label", "advance_form"},
+    "notice.html": {"conflict", "current_version", "message", "retained"},
+    "actions_submit.html": {"action_base", "submit_label"},
+    "actions_review.html": {"action_base", "version", "approve_label", "request_changes_label", "comment_value", "comment_error"},
+    "actions_resubmit.html": {"action_base", "version", "resubmit_label", "title_value", "brief_value", "title_error", "brief_error"},
+}
 
 
-def render(template: str, /, **fields: object) -> str:
-    return Template((WP3 / template).read_text(encoding="utf-8")).substitute(fields)
+def render(name: str, /, **fields: object) -> str:
+    return Template((WP3 / f"{name}.html").read_text(encoding="utf-8")).substitute(fields)
 
 
-def esc(value: object) -> str:
+def escape(value: object) -> str:
     return html.escape(str(value))
 
 
-# ---------- synthetic fixtures (invented; not live data) ----------
-def snapshot(n: int, title: str, brief: str, day: int) -> dict:
-    return {"version": n, "title": title, "brief": brief, "created_by": OPERATOR, "created_at": f"2026-12-{day:02d}T09:00:00Z"}
+def scalars(row: dict) -> dict:
+    return {k: escape(v) if v is not None else "" for k, v in row.items()}
 
 
-BASE = {"brand": "royal-fit-hub", "id": 7, "title": "حملة العودة للتمرين — January",
-        "brief": "الهدف: رفع مبيعات الحزم.\nالقنوات: Instagram و TikTok.\n<b>ليس وسمًا</b>",
-        "versions": [], "requests": [], "approval": None, "tasks": {}}
-V1 = snapshot(1, BASE["title"], BASE["brief"], 8)
-V2 = snapshot(2, "حملة العودة للتمرين — January (v2)", "الهدف: رفع مبيعات الحزم 15٪ (تقدير).\nالقنوات: Instagram و TikTok و Snapchat.", 10)
-CR1 = {"version": 1, "comment": "أضف Snapchat ووضّح أن النسبة تقدير وليست نتيجة فعلية.", "requested_by": OPERATOR, "created_at": "2026-12-09T11:30:00Z"}
+# ---------- synthetic fixtures (invented; not live data), shaped as the SQLite rows ----------
+TITLE1, BRIEF1 = "حملة العودة للتمرين — January", "الهدف: رفع مبيعات الحزم.\nالقنوات: Instagram و TikTok.\n<b>ليس وسمًا</b>"
+TITLE2, BRIEF2 = "حملة العودة للتمرين — January (v2)", "الهدف: رفع مبيعات الحزم 15٪ (تقدير).\nالقنوات: Instagram و TikTok و Snapchat."
+V1 = {"proposal_id": 7, "version": 1, "title": TITLE1, "brief": BRIEF1, "created_by": OPERATOR, "created_at": "2026-12-08 09:00:00"}
+V2 = {"proposal_id": 7, "version": 2, "title": TITLE2, "brief": BRIEF2, "created_by": OPERATOR, "created_at": "2026-12-10 09:00:00"}
+CR1 = {"proposal_id": 7, "version": 1, "comment": "أضف Snapchat ووضّح أن النسبة تقدير وليست نتيجة فعلية.", "requested_by": OPERATOR, "created_at": "2026-12-09T11:30:00Z"}
+APPROVAL = {"id": 3, "proposal_id": 7, "version": 2, "approver": OPERATOR, "approved_at": "2026-12-11 14:05:00"}
 
 
-def fixture(status: str, versions: list, requests: list = (), approval: dict | None = None, tasks: dict | None = None) -> dict:
-    p = copy.deepcopy(BASE)
-    p.update(status=status, versions=copy.deepcopy(list(versions)), requests=copy.deepcopy(list(requests)), approval=approval, tasks=tasks or {})
-    if versions:
-        p["title"], p["brief"] = versions[-1]["title"], versions[-1]["brief"]
-    return p
+def model(status: str, versions: list, requests: list = (), approval: dict | None = None, tasks: dict | None = None, pid: int = 7) -> dict:
+    title, brief = (versions[-1]["title"], versions[-1]["brief"]) if versions else (TITLE1, BRIEF1)
+    rows = [{"id": i + 1, "approval_id": approval["id"], "kind": k, "owner": OPERATOR, "status": tasks[k]} for i, k in enumerate(KINDS)] if approval else []
+    return {"proposal": {"id": pid, "brand_id": "royal-fit-hub", "title": title, "brief": brief, "status": status},
+            "versions": list(reversed(versions)), "requests": list(reversed(requests)), "approval": approval, "tasks": rows}
 
 
-PROPOSALS = {
-    "draft": fixture("draft", []),
-    "in-review-v1": fixture("in_review", [V1]),
-    "changes-requested-v1": fixture("changes_requested", [V1], [dict(CR1, status="open")]),
-    "in-review-v2": fixture("in_review", [V1, V2], [dict(CR1, status="resolved")]),
-    "approved-v2": fixture("approved", [V1, V2], [dict(CR1, status="resolved")],
-                           {"id": 3, "version": 2, "approver": OPERATOR, "approved_at": "2026-12-11T14:05:00Z"},
-                           {"copy": "done", "design": "in_progress", "video": "todo", "voice": "todo"}),
-    "approved-all-done": fixture("approved", [V1, V2], [dict(CR1, status="resolved")],
-                                 {"id": 3, "version": 2, "approver": OPERATOR, "approved_at": "2026-12-11T14:05:00Z"},
-                                 dict.fromkeys(KINDS, "done")),
+MODELS = {
+    "draft": model("draft", []),
+    "in-review-v1": model("in_review", [V1]),
+    "changes-requested": model("changes_requested", [V1], [dict(CR1, status="open")]),
+    "in-review-v2": model("in_review", [V1, V2], [dict(CR1, status="resolved", created_at="")]),  # legacy request: unknown timestamp
+    "approved": model("approved", [V1, V2], [dict(CR1, status="resolved")], APPROVAL,
+                      {"copy": "done", "design": "in_progress", "video": "todo", "voice": "todo"}),
+    "approved-all-done": model("approved", [V1, V2], [dict(CR1, status="resolved")], APPROVAL, dict.fromkeys(KINDS, "done")),
 }
 
 
-# ---------- composition (as server.py would, with the proposed bindings) ----------
-def current(p: dict) -> int:
-    return p["versions"][-1]["version"] if p["versions"] else 0
+# ---------- proposal_view.render_detail() at CONTRACT_SHA, line by line ----------
+def render_detail(m: dict, feedback: dict) -> str:
+    p = m["proposal"]
+    version = m["versions"][0]["version"] if m["versions"] else 0
+    url = f"/brands/{p['brand_id']}/proposals/{p['id']}"
+    base = f"{url}/versions/{version}"
+    retry = feedback.get("action") if feedback.get("notice") == "failure" else None
+    fields = dict(scalars(p), proposal_id=p["id"], version=version, version_count=len(m["versions"]),
+                  detail_url=url, status_label=escape(LABELS["status." + p["status"]]))
+    for slot, rows, template in (("versions", m["versions"], "version_item"), ("change_requests", m["requests"], "change_request_item")):
+        fields[slot] = "".join(render(template, **scalars(row)) for row in rows)
+    app = m["approval"]
+    for name, column in (("approval_id", "id"), ("approved_version", "version"), ("approver", "approver"), ("approved_at", "approved_at")):
+        fields[name] = escape(app[column]) if app else ""
+    items = []
+    for row in m["tasks"]:
+        kind, status = row["kind"], row["status"]
+        next_status = {"todo": "in_progress", "in_progress": "done", "done": ""}[status]
+        form = ""
+        if next_status:
+            button_label = LABELS["retry"] if retry == f"tasks/{kind}/advance" else LABELS["task_status." + next_status]
+            form = (f'<form method="post" action="{base}/tasks/{kind}/advance">'
+                    f'<button name="status" value="{next_status}">{escape(button_label)}</button></form>')
+        items.append(render("task_item", **scalars(row), task_status=status, next_status=next_status,
+                            kind_label=escape(LABELS["kind." + kind]), task_status_label=escape(LABELS["task_status." + status]),
+                            advance_form=form))
+    fields["tasks"] = "".join(items)
+    values = feedback.get("values", {})
+    errors = feedback.get("field_errors", {})
+    action = {"draft": "submit", "in_review": "review", "changes_requested": "resubmit"}.get(p["status"])
+    bindings: dict[str, object] = {"action_base": base, "version": version}
+    for name, caption in (("submit", "إرسال للمراجعة"), ("approve", f"اعتماد الإصدار {version}"),
+                          ("request-changes", "طلب تعديل"), ("resubmit", "إعادة الإرسال")):
+        bindings[name.replace("-", "_") + "_label"] = escape(LABELS["retry"] if retry == name else caption)
+    for name in ("comment", "title", "brief"):
+        bindings[name + "_value"] = escape(values.get(name, p[name] if name in ("title", "brief") else ""))
+        bindings[name + "_error"] = escape(LABELS[errors[name]]) if name in errors else ""
+    fields["actions"] = render("actions_" + action, **bindings) if action else ""
+    fields["notice"] = ""
+    if feedback:
+        editable = {"resubmit": {"title", "brief"}, "review": {"comment"}}.get(action, set())
+        retained = "".join(f'<textarea readonly aria-label="{key}">{escape(value)}</textarea>' for key, value in values.items() if key not in editable)
+        fields["notice"] = render("notice", conflict=feedback["conflict"], current_version=version,
+                                  message=escape(LABELS[feedback["notice"]]), retained=retained)
+    return render("proposal_page", **fields)
 
 
-def actions(p: dict, form: dict, errors: dict) -> str:
-    keys = dict(brand_id=esc(p["brand"]), proposal_id=p["id"], version=current(p))
-    if p["status"] == "draft":
-        return render("actions_submit.html", **keys)
-    if p["status"] == "in_review":
-        return render("actions_review.html", **keys, comment_value=esc(form.get("comment", "")),
-                      comment_error=esc(LABELS[errors["comment"]]) if "comment" in errors else "",
-                      comment_invalid=str("comment" in errors).lower())
-    if p["status"] == "changes_requested":
-        fields = {f: form.get(f, p[f]) for f in ("title", "brief")}
-        return render("actions_resubmit.html", **keys, next_version=current(p) + 1,
-                      **{f + "_value": esc(v) for f, v in fields.items()},
-                      **{f + "_error": esc(LABELS[errors[f]]) if f in errors else "" for f in ("title", "brief")},
-                      **{f + "_invalid": str(f in errors).lower() for f in ("title", "brief")})
-    return ""
+def proposal_page(m: dict, feedback: dict | None = None, status: int = 200) -> tuple[int, str]:
+    # Handler.proposal_page() at CONTRACT_SHA passes no brand_nav (see wp3-wiring.md M4).
+    return status, live.page(m["proposal"]["title"], render_detail(m, feedback or {}), status, "")
 
 
-def tasks(p: dict) -> str:
-    if not p["approval"]:
-        return render("tasks_pending.html")
-    rows = []
-    for kind in KINDS:
-        status = p["tasks"][kind]
-        nxt = NEXT.get(status)
-        advance = render("task_advance.html", brand_id=esc(p["brand"]), proposal_id=p["id"], version=p["approval"]["version"],
-                         kind=kind, kind_label=esc(LABELS[f"kind.{kind}"]), next_status=nxt,
-                         next_status_label=esc(LABELS[f"task_status.{nxt}"])) if nxt else render("task_final.html")
-        rows.append(render("task_item.html", kind_label=esc(LABELS[f"kind.{kind}"]), owner=esc(OPERATOR),
-                           task_status=status, task_status_label=esc(LABELS[f"task_status.{status}"]), advance=advance))
-    return render("tasks.html", approved_version=p["approval"]["version"], task_rows="".join(rows))
-
-
-def proposal_page(p: dict, notice: str = "", form: dict | None = None, errors: dict | None = None, status: int = 200) -> tuple[int, str]:
-    form, errors = form or {}, errors or {}
-    if errors:
-        notice = render("notice_fields.html")
-    versions = "".join(render("version_item.html", version=v["version"], title=esc(v["title"]), brief=esc(v["brief"]),
-                              created_by=esc(v["created_by"]), created_at=v["created_at"],
-                              current=str(v["version"] == current(p)).lower()) for v in reversed(p["versions"]))
-    requests = "".join(render("change_request_item.html", version=r["version"], comment=esc(r["comment"]), requested_by=esc(r["requested_by"]),
-                              cr_status=r["status"], cr_status_label=esc(LABELS[f"cr_status.{r['status']}"]), created_at=r["created_at"])
-                       for r in reversed(p["requests"]))
-    approval = render("approval.html", approval_id=p["approval"]["id"], approved_version=p["approval"]["version"],
-                      approver=esc(p["approval"]["approver"]), approved_at=p["approval"]["approved_at"]) if p["approval"] else ""
-    # The proposal title is the page h1 (page.html `title`), as the brand name is on the brand page.
-    body = render("proposal_page.html", brand_id=esc(p["brand"]), status=p["status"],
-                  status_label=esc(LABELS[f"status.{p['status']}"]), version=current(p), version_count=len(p["versions"]),
-                  brief=esc(p["brief"]), notice=notice, actions=actions(p, form, errors),
-                  versions=versions or '<li class="muted small">لم تُرسل أي نسخة بعد.</li>',
-                  change_requests=requests or render("change_requests_empty.html"), approval=approval, tasks=tasks(p))
-    return status, live.page(p["title"], body, status, nav(p["brand"]))
-
-
-def nav(brand: str) -> str:
-    return "".join(live.render("brand_nav_item.html", brand_id=esc(k), name=esc(n), current="page" if k == brand else "false")
+def nav() -> str:
+    return "".join(live.render("brand_nav_item.html", brand_id=escape(k), name=escape(n), current="page" if k == "royal-fit-hub" else "false")
                    for k, n in live.BRANDS.items())
 
 
+def feedback(kind: str, values: dict, **extra) -> dict:
+    """lifecycle_write() feedback: 409 conflict, 400 field errors or 503 failure."""
+    fb = dict(values=values, field_errors={}, conflict="")
+    if kind in ("stale_version", "invalid_transition"):
+        fb.update(conflict=kind, notice="conflict." + kind)
+    elif kind == "fields":
+        fb.update(field_errors=extra["errors"], notice="invalid_fields")
+    else:
+        fb.update(notice="failure", action=extra["action"])
+    return fb
+
+
 def brand_list() -> str:
-    """C2: the brand page lists every proposal with its status and a link to C1 (form unchanged)."""
-    items = [PROPOSALS["approved-v2"], dict(PROPOSALS["changes-requested-v1"], id=6), dict(PROPOSALS["in-review-v2"], id=5),
-             dict(PROPOSALS["draft"], id=4, title="إطلاق خط الملابس الرياضية", brief="محتوى مع مدربين.")]
-    rows = "".join(render("proposal.html", brand_id=esc(p["brand"]), proposal_id=p["id"], status=p["status"],
-                          status_label=esc(LABELS[f"status.{p['status']}"]), version=current(p), title=esc(p["title"]), brief=esc(p["brief"]))
-                   for p in items)
-    body = live.render("brand.html", brand_id="royal-fit-hub", name=esc(live.BRANDS["royal-fit-hub"]), proposals=rows,
-                       title_value="", brief_value="", title_invalid="false", brief_invalid="false", form_errors="",
-                       title_error="", brief_error="")
-    return live.page(live.BRANDS["royal-fit-hub"], body, 200, nav("royal-fit-hub"))
+    """Handler.brand_page() at CONTRACT_SHA: every proposal, newest first, with status and detail link."""
+    rows_in = [MODELS["approved"]["proposal"], dict(MODELS["changes-requested"]["proposal"], id=6),
+               dict(MODELS["in-review-v2"]["proposal"], id=5), dict(MODELS["draft"]["proposal"], id=4, title="إطلاق خط الملابس الرياضية", brief="محتوى مع مدربين.")]
+    versions = {7: 2, 6: 1, 5: 2, 4: 0}
+    rows = "".join(render("proposal", **scalars(dict(r, version=versions[r["id"]])), proposal_id=r["id"],
+                               status_label=escape(LABELS["status." + r["status"]]), detail_url=f"/brands/royal-fit-hub/proposals/{r['id']}")
+                   for r in rows_in)
+    body = live.render("brand.html", brand_id="royal-fit-hub", name=escape(live.BRANDS["royal-fit-hub"]), proposals=rows,
+                       title_value="", brief_value="", title_invalid="false", brief_invalid="false", form_errors="", title_error="", brief_error="")
+    return live.page(live.BRANDS["royal-fit-hub"], body, 200, nav())
+
+
+TYPED = "أعد صياغة الرسالة <script>alert(1)</script> & \"Ramadan\" للجمهور"
+LONG_TITLE = "عنوان " * 25
 
 
 def scenarios() -> dict[str, tuple[int, str]]:
-    typed = "أعد صياغة الرسالة <script>alert(1)</script> & \"Ramadan\" للجمهور"
-    long_title = "عنوان " * 25
     return {
-        "p-draft.html": proposal_page(PROPOSALS["draft"]),
-        "p-in-review-v1.html": proposal_page(PROPOSALS["in-review-v1"]),
-        "p-changes-requested.html": proposal_page(PROPOSALS["changes-requested-v1"]),
-        "p-in-review-v2.html": proposal_page(PROPOSALS["in-review-v2"]),
-        "p-approved.html": proposal_page(PROPOSALS["approved-v2"]),
-        "p-approved-all-done.html": proposal_page(PROPOSALS["approved-all-done"]),
-        # 409 stale: the user read v1 and tried to decide on it after v2 was submitted.
-        "p-409-stale-approve.html": proposal_page(PROPOSALS["in-review-v2"], render("notice_stale.html", current_version=2, attempted_version=1), status=409),
-        "p-409-stale-comment.html": proposal_page(PROPOSALS["in-review-v2"], render("notice_stale.html", current_version=2, attempted_version=1),
-                                                  {"comment": typed}, status=409),
-        # 409 invalid transition: right version, but changes were already requested.
-        "p-409-invalid.html": proposal_page(PROPOSALS["changes-requested-v1"], render("notice_invalid.html", status_label=esc(LABELS["status.changes_requested"])), status=409),
-        "p-400-comment.html": proposal_page(PROPOSALS["in-review-v1"], form={"comment": "   "}, errors={"comment": "comment_required"}, status=400),
-        "p-400-resubmit.html": proposal_page(PROPOSALS["changes-requested-v1"], form={"title": long_title, "brief": typed}, errors={"title": "title_too_long"}, status=400),
-        "p-503-approve.html": proposal_page(PROPOSALS["in-review-v2"], render("notice_failed.html"), status=503),
-        "p-503-resubmit.html": proposal_page(PROPOSALS["changes-requested-v1"], render("notice_failed.html"), {"title": "حملة v2", "brief": typed}, status=503),
+        "p-draft.html": proposal_page(MODELS["draft"]),
+        "p-in-review-v1.html": proposal_page(MODELS["in-review-v1"]),
+        "p-changes-requested.html": proposal_page(MODELS["changes-requested"]),
+        "p-in-review-v2.html": proposal_page(MODELS["in-review-v2"]),
+        "p-approved.html": proposal_page(MODELS["approved"]),
+        "p-approved-all-done.html": proposal_page(MODELS["approved-all-done"]),
+        # 409 stale: the comment was typed against v1; v2 is current and still in review -> comment stays editable.
+        "p-409-stale-comment.html": proposal_page(MODELS["in-review-v2"], feedback("stale_version", {"comment": TYPED}), 409),
+        # 409 stale: a revision typed against v1 after v2 was already approved -> kept read-only in the notice.
+        "p-409-stale-resubmit.html": proposal_page(MODELS["approved"], feedback("stale_version", {"title": "حملة v2", "brief": TYPED}), 409),
+        "p-409-invalid.html": proposal_page(MODELS["changes-requested"], feedback("invalid_transition", {}), 409),
+        "p-400-comment.html": proposal_page(MODELS["in-review-v1"], feedback("fields", {"comment": "   "}, errors={"comment": "comment_required"}), 400),
+        "p-400-resubmit.html": proposal_page(MODELS["changes-requested"], feedback("fields", {"title": LONG_TITLE, "brief": TYPED}, errors={"title": "title_too_long"}), 400),
+        "p-503-approve.html": proposal_page(MODELS["in-review-v2"], feedback("failure", {}, action="approve"), 503),
+        "p-503-resubmit.html": proposal_page(MODELS["changes-requested"], feedback("failure", {"title": "حملة v2", "brief": TYPED}, action="resubmit"), 503),
+        "p-503-task.html": proposal_page(MODELS["approved"], feedback("failure", {"status": "in_progress"}, action="tasks/video/advance"), 503),
         "brand-lifecycle.html": (200, brand_list()),
         "p-404.html": (404, live.error_page(404)),
     }
@@ -212,93 +231,90 @@ def main(out: Path) -> int:
         if not ok:
             failures.append(msg)
 
-    # 1. Templates match the proposed binding set exactly; labels complete.
+    # 1. Templates: canonical names, only canonical bindings, the ones the design needs; labels.
     on_disk = {p.name for p in WP3.glob("*.html")}
-    check(on_disk == set(CONTRACT), f"wp3 template files == proposed set (extra={sorted(on_disk - set(CONTRACT))}, missing={sorted(set(CONTRACT) - on_disk)})")
+    check(on_disk == set(CONTRACT), f"wp3 templates == canonical set (extra={sorted(on_disk - set(CONTRACT))}, missing={sorted(set(CONTRACT) - on_disk)})")
     for name in sorted(on_disk & set(CONTRACT)):
         ids = set(Template((WP3 / name).read_text(encoding="utf-8")).get_identifiers())
-        check(ids == set(CONTRACT[name]), f"{name} uses exactly its proposed bindings {sorted(CONTRACT[name])} (found {sorted(ids)})")
-    check(set(LABELS) == LABEL_KEYS, f"wp3 labels.json has exactly the live codes + lifecycle keys (diff {sorted(set(LABELS) ^ LABEL_KEYS)})")
+        check(ids <= set(CONTRACT[name]), f"{name} uses only canonical bindings (extra {sorted(ids - set(CONTRACT[name]))})")
+        check(REQUIRED[name] <= ids, f"{name} uses the bindings the design needs (missing {sorted(REQUIRED[name] - ids)})")
+    check(set(UI_LABELS) == LABEL_KEYS, f"wp3 labels.json overrides every backend label + the live codes (diff {sorted(set(UI_LABELS) ^ LABEL_KEYS)})")
     live_labels = json.loads((UI / "labels.json").read_text(encoding="utf-8"))
-    check(all(LABELS[k] == v for k, v in live_labels.items()), "wp3 labels.json keeps the live field messages unchanged")
-    check(live.page_css_block((UI / "page.html").read_text(encoding="utf-8")) == live.inline_css(), "live page.html inline CSS in sync (run render_preview.py --write-css)")
+    check(all(UI_LABELS[k] == v for k, v in live_labels.items()), "wp3 labels.json keeps the live field messages unchanged")
+    check(live.page_css_block((UI / "page.html").read_text(encoding="utf-8")) == live.inline_css(), "live page.html inline CSS in sync")
 
     pages = scenarios()
     css = live.inline_css()
     body = {k: doc.replace(css, "") for k, (_, doc) in pages.items()}
     forms = {k: re.findall(r'<form method="post" action="([^"]+)"[^>]*>(.*?)</form>', b, re.S) for k, b in body.items()}
+    acts = {k: [a for a, _ in v] for k, v in forms.items()}
 
-    def actions_of(name: str) -> list[str]:
-        return [a for a, _ in forms[name]]
-
-    def fields_of(name: str, suffix: str) -> list[str]:
+    def fields_of(name: str, suffix: str) -> list[list[str]]:
         return [sorted(re.findall(r'\sname="([^"]+)"', f)) for a, f in forms[name] if a.endswith(suffix)]
 
-    # 2. Every page: resolved, one h1, Arabic RTL, user text isolated, at most one focus target.
+    # 2. Every page.
     for name, b in body.items():
         check(not re.search(r"\$\{?[A-Za-z_]", b), f"{name}: no unresolved placeholders")
         check(b.count("<h1") == 1 and 'lang="ar" dir="rtl"' in b, f"{name}: one h1, Arabic RTL")
         check(len(re.findall(r"\sdata-focus[\s>]", b)) <= 1, f"{name}: at most one focus target")
-        check("<script>alert(1)" not in b, f"{name}: no unescaped user markup")
+        check("<script>alert(1)" not in b and "<b>ليس" not in b, f"{name}: user markup escaped")
         check(not re.search(r"<h[1-3][^>]*>(?:(?!<bdi>|</h).)*(Royal Fit|January|إطلاق خط)", b, re.S), f"{name}: headings with user text use <bdi>")
 
-    # 3. Actions offered per status, posting to the current version with the contract's fields.
+    # 3. Status -> actions, all on the current version with the contract's fields.
     base = "/brands/royal-fit-hub/proposals/7/versions/"
-    check(actions_of("p-draft.html") == [base + "0/submit"] and fields_of("p-draft.html", "submit") == [[]], "draft: only submit, at version 0, no fields")
-    check(actions_of("p-in-review-v1.html") == [base + "1/approve", base + "1/request-changes"], "in_review v1: approve + request changes on version 1")
-    check(fields_of("p-in-review-v1.html", "approve") == [[]] and fields_of("p-in-review-v1.html", "request-changes") == [["comment"]], "approve sends no fields; request-changes sends exactly comment")
-    check("اعتماد النسخة <span class=\"num\">1</span>" in body["p-in-review-v1.html"], "approve button names the version")
-    check(actions_of("p-changes-requested.html") == [base + "1/resubmit"] and fields_of("p-changes-requested.html", "resubmit") == [["brief", "title"]], "changes_requested: only resubmit (title, brief) on version 1; no approve")
-    check("إرسال النسخة <span class=\"num\">2</span>" in body["p-changes-requested.html"], "resubmit names the next version")
-    check(actions_of("p-in-review-v2.html") == [base + "2/approve", base + "2/request-changes"], "in_review v2: decisions on version 2 only")
-    check("النسخة 2 من 2" in body["p-in-review-v2.html"] and body["p-in-review-v2.html"].count('data-current="true"') == 1, "version N of M and one current marker in history")
-    check('data-status="resolved"' in body["p-in-review-v2.html"] and 'data-status="open"' in body["p-changes-requested.html"], "change requests show open / resolved")
-    approved = body["p-approved.html"]
-    check(not any(a.endswith(("approve", "request-changes", "resubmit", "submit")) for a in actions_of("p-approved.html")), "approved: no decision forms")
-    check("اعتُمدت النسخة <span class=\"num\">2</span>" in approved and "رقم الاعتماد <span class=\"num\">3</span>" in approved, "approved: approval names version and approval id")
+    check(acts["p-draft.html"] == [base + "0/submit"] and fields_of("p-draft.html", "submit") == [[]], "draft: submit at version 0, no fields")
+    check(acts["p-in-review-v1.html"] == [base + "1/approve", base + "1/request-changes"], "in review v1: approve + request changes on v1")
+    check(fields_of("p-in-review-v1.html", "approve") == [[]] and fields_of("p-in-review-v1.html", "request-changes") == [["comment"]], "approve: no fields; request-changes: exactly comment")
+    check("اعتماد الإصدار 1" in body["p-in-review-v1.html"], "approve button names the version")
+    check(acts["p-changes-requested.html"] == [base + "1/resubmit"] and fields_of("p-changes-requested.html", "resubmit") == [["brief", "title"]], "changes requested: only resubmit (title, brief)")
+    check(f'value="{escape(TITLE1)}"' in body["p-changes-requested.html"], "resubmit form starts from the current text")
+    check(acts["p-in-review-v2.html"] == [base + "2/approve", base + "2/request-changes"] and "النسخة 2 من 2" in body["p-in-review-v2.html"], "in review v2: decisions on v2, version N of M")
+    check('data-status="resolved"' in body["p-in-review-v2.html"] and 'data-status="open"' in body["p-changes-requested.html"], "change requests carry open / resolved")
+    check('datetime=""></time>' in body["p-in-review-v2.html"], "legacy change request: empty timestamp renders as an empty (hidden) <time>")
+    ap = body["p-approved.html"]
+    check(not [a for a in acts["p-approved.html"] if not "/tasks/" in a], "approved: no decision forms")
+    check('<div class="review" data-status="approved">' in ap and "رقم الاعتماد <span class=\"num\">3</span>" in ap, "approved: approval block shown with its id")
+    check('<div class="review" data-status="in_review">' in body["p-in-review-v1.html"], "not approved: approval block and task table hidden by status")
     adv = [(a, f) for a, f in forms["p-approved.html"] if "/tasks/" in a]
-    check([a.rsplit("/", 2)[1] for a, _ in adv] == ["design", "video", "voice"], "tasks: one advance form per unfinished kind (copy is done)")
-    check(all(a.startswith(base + "2/tasks/") for a, _ in adv), "tasks advance under the approved version")
-    check([re.search(r'value="([^"]+)"', f).group(1) for _, f in adv] == ["done", "in_progress", "in_progress"], "tasks: only the single next step is offered")
-    check(approved.count('<th scope="row">') == 4 and approved.count(f"<bdi>{OPERATOR}</bdi>") >= 4, "tasks: four kinds, each with its owner")
-    check(not [a for a in actions_of("p-approved-all-done.html") if "/tasks/" in a] and body["p-approved-all-done.html"].count("لا خطوات أخرى") == 4, "all tasks done: no advance forms")
-    check('data-state="pending"' in body["p-in-review-v1.html"] and "<table" not in body["p-in-review-v1.html"], "before approval: tasks pending state, no table")
+    check([a.rsplit("/", 2)[1] for a, _ in adv] == ["design", "video", "voice"] and all(a.startswith(base + "2/tasks/") for a, _ in adv), "tasks: one advance per unfinished kind, on the approved version")
+    check([re.search(r'value="([^"]+)"', f).group(1) for _, f in adv] == ["done", "in_progress", "in_progress"], "tasks: only the next step")
+    check(ap.count('<th scope="row">') == 4 and ap.count(f"<bdi>{OPERATOR}</bdi>") >= 4, "tasks: four kinds, each with its owner")
+    check(not [a for a in acts["p-approved-all-done.html"] if "/tasks/" in a], "all done: no advance forms")
+    check("<tbody></tbody>" in body["p-in-review-v1.html"], "before approval: empty task list (pending state shown by status)")
+    check('<ol class="timeline"></ol>' in body["p-draft.html"] and '<ul class="list cr-list"></ul>' in body["p-draft.html"], "draft: empty history and requests (empty notes shown by CSS)")
 
-    # 4. 409 stale: nothing for the old version, the current one shown, typed text kept, notice focused.
-    for name in ("p-409-stale-approve.html", "p-409-stale-comment.html"):
-        b = body[name]
-        check(pages[name][0] == 409 and 'id="notice"' in b and 'role="alert"' in b and "data-focus" in b, f"{name}: 409 with focused alert notice")
-        check(all("/versions/2/" in a for a in actions_of(name)) and not any("/versions/1/" in a for a in actions_of(name)), f"{name}: decisions only for current version 2")
-        check("النسخة 2 من 2" in b and "وصلت نسخة أحدث (النسخة <span class=\"num\">2</span>)" in b, f"{name}: names the newer version")
-    typed = "أعد صياغة الرسالة <script>alert(1)</script> & \"Ramadan\" للجمهور"
-    check(html.escape(typed) in body["p-409-stale-comment.html"], "409 stale: typed comment preserved, escaped")
-    check('aria-invalid="false"' in body["p-409-stale-comment.html"], "409 stale: kept text is not marked invalid")
+    # 4. 409s.
+    st = body["p-409-stale-comment.html"]
+    check(pages["p-409-stale-comment.html"][0] == 409 and 'data-conflict="stale_version"' in st and "data-focus" in st, "409 stale: focused conflict notice")
+    check(acts["p-409-stale-comment.html"] == [base + "2/approve", base + "2/request-changes"], "409 stale: decisions only for current v2")
+    check(f">{escape(TYPED)}</textarea>" in st and 'readonly' not in st.split('id="notice"')[1].split("</div>")[0], "409 stale: typed comment kept in the editable field")
+    sr = body["p-409-stale-resubmit.html"]
+    check('<textarea readonly aria-label="brief">' + escape(TYPED) in sr and not [a for a in acts["p-409-stale-resubmit.html"] if "resubmit" in a], "409 stale after approval: revision kept read-only, no resubmit offered")
     inv = body["p-409-invalid.html"]
-    check(pages["p-409-invalid.html"][0] == 409 and "لم يعد هذا الإجراء متاحًا" in inv and "«مطلوب تعديل»" in inv, "409 invalid: says the action is no longer available and the actual status")
-    check(actions_of("p-409-invalid.html") == [base + "1/resubmit"], "409 invalid: page reflects actual status (resubmit only)")
+    check('data-conflict="invalid_transition"' in inv and LABELS["conflict.invalid_transition"] in inv and acts["p-409-invalid.html"] == [base + "1/resubmit"], "409 invalid: says so; page reflects actual status")
 
-    # 5. 400 field errors and 503 failed writes: input kept, only the failing field invalid.
+    # 5. 400 / 503.
     c400 = body["p-400-comment.html"]
-    check(pages["p-400-comment.html"][0] == 400 and LABELS["comment_required"] in c400 and 'aria-invalid="true" aria-describedby="comment-error' in c400, "400 comment: message from labels, field invalid")
+    check(pages["p-400-comment.html"][0] == 400 and LABELS["comment_required"] in c400 and 'data-conflict=""' in c400, "400 comment: message from labels, field-error notice")
     r400 = body["p-400-resubmit.html"]
-    check(LABELS["title_too_long"] in r400 and html.escape(typed) in r400 and f'value="{html.escape("عنوان " * 25)}"' in r400, "400 resubmit: both inputs kept, escaped")
-    check('aria-invalid="true" aria-describedby="title-error' in r400 and 'aria-invalid="false" aria-describedby="brief-error' in r400, "400 resubmit: only title invalid")
-    for name in ("p-503-approve.html", "p-503-resubmit.html"):
-        check(pages[name][0] == 503 and "لم يُحفظ." in body[name] and 'data-tone="danger"' in body[name], f"{name}: 503 with failure notice")
-    check(actions_of("p-503-approve.html")[0] == base + "2/approve", "503 approve: same approve form offered again (safe retry)")
-    check(html.escape(typed) in body["p-503-resubmit.html"] and 'value="حملة v2"' in body["p-503-resubmit.html"], "503 resubmit: input kept for retry")
-    check("<b>ليس وسمًا</b>" not in body["p-draft.html"] and "&lt;b&gt;ليس وسمًا&lt;/b&gt;" in body["p-draft.html"], "proposal brief escaped")
+    check(LABELS["title_too_long"] in r400 and f'value="{escape(LONG_TITLE)}"' in r400 and f">{escape(TYPED)}</textarea>" in r400, "400 resubmit: both inputs kept, escaped")
+    check('<span id="title-error" class="error">' + LABELS["title_too_long"] in r400 and '<span id="brief-error" class="error"></span>' in r400, "400 resubmit: only the title has an error")
+    a503 = body["p-503-approve.html"]
+    check(pages["p-503-approve.html"][0] == 503 and LABELS["failure"] in a503 and f'approve" class="actions">\n  <button type="submit" class="btn btn-primary">{LABELS["retry"]}' in a503, "503 approve: failure notice; approve button reads retry")
+    check(f">{escape(TYPED)}</textarea>" in body["p-503-resubmit.html"] and LABELS["retry"] in body["p-503-resubmit.html"], "503 resubmit: input kept, retry")
+    t503 = body["p-503-task.html"]
+    check(f'tasks/video/advance"><button name="status" value="in_progress">{LABELS["retry"]}</button>' in t503, "503 task: that task's button reads retry")
 
-    # 6. C2 brand list and generic 404.
+    # 6. Brand list (C2) and generic 404.
     bl = body["brand-lifecycle.html"]
-    check(all(f'data-status="{s}"' in bl for s in ("draft", "in_review", "changes_requested", "approved")), "brand list shows every status, not only drafts")
-    check(len(re.findall(r'href="/brands/royal-fit-hub/proposals/\d+"', bl)) == 4, "brand list links each proposal to its page")
-    check(body["p-404.html"] == live.error_page(404).replace(css, "") and "/brands/" not in body["p-404.html"], "unknown proposal uses the generic A3 404 without brand data")
+    check(all(f'data-status="{s}"' in bl for s in ("draft", "in_review", "changes_requested", "approved")), "brand list shows every status")
+    check(len(re.findall(r'<a href="/brands/royal-fit-hub/proposals/\d+">', bl)) == 4, "brand list links each proposal (detail_url)")
+    check(body["p-404.html"] == live.error_page(404).replace(css, "") and "/brands/" not in body["p-404.html"], "unknown proposal: generic A3 404")
 
     out.mkdir(parents=True, exist_ok=True)
     for name, (_, doc) in pages.items():
         (out / name).write_text(doc, encoding="utf-8")
-    print(f"\nrendered {len(pages)} WP3 fixture pages to {out} (proposed bindings; lifecycle {LIFECYCLE_SHA[:7]})")
+    print(f"\nrendered {len(pages)} WP3 fixture pages to {out} (canonical C1-C8 @ {CONTRACT_SHA[:7]})")
     print(f"{len(failures)} FAILED" if failures else "ALL PASSED")
     return 1 if failures else 0
 

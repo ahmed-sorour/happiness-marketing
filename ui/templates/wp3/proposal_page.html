@@ -1,11 +1,11 @@
-<div class="row proposal-meta">
+<div class="row proposal-meta" data-status="$status">
   <span class="chip" data-status="$status">$status_label</span>
   <span class="muted small num">النسخة $version من $version_count</span>
   <a class="small" href="/brands/$brand_id">العودة إلى مقترحات البراند</a>
   <a class="small show-sm" href="#decision-heading">انتقل إلى القرار</a>
 </div>
-$notice
-<div class="review">
+<div class="notice-slot">$notice</div>
+<div class="review" data-status="$status">
   <div class="review-content stack-lg">
     <section class="card" aria-labelledby="brief-heading">
       <h2 id="brief-heading">الموجز</h2>
@@ -13,20 +13,39 @@ $notice
     </section>
     <section class="card" aria-labelledby="requests-heading">
       <h2 id="requests-heading">طلبات التعديل</h2>
-      <ul class="list">$change_requests</ul>
+      <ul class="list cr-list">$change_requests</ul>
+      <p class="muted small if-empty">لا توجد طلبات تعديل على هذا المقترح.</p>
     </section>
     <section class="card" aria-labelledby="tasks-heading">
       <h2 id="tasks-heading">مهام الإنتاج</h2>
-      $tasks
+      <div class="table-wrap when-approved">
+        <table class="table task-table">
+          <caption class="visually-hidden">مهام الإنتاج من النسخة المعتمدة $approved_version</caption>
+          <thead><tr><th scope="col">النوع</th><th scope="col">المسؤول</th><th scope="col">الحالة</th><th scope="col">الخطوة التالية</th></tr></thead>
+          <tbody>$tasks</tbody>
+        </table>
+      </div>
+      <div class="state unless-approved" data-state="pending">
+        <div class="state-icon" aria-hidden="true">☐</div>
+        <h3>لا توجد مهام إنتاج بعد</h3>
+        <p>تُنشأ مهمة واحدة لكل نوع (النصوص، التصميم، الفيديو، التعليق الصوتي) عند اعتماد نسخة.</p>
+      </div>
     </section>
     <section class="card" aria-labelledby="history-heading">
       <h2 id="history-heading">سجل النسخ</h2>
       <ol class="timeline">$versions</ol>
+      <p class="muted small if-empty">لم تُرسل أي نسخة بعد.</p>
     </section>
   </div>
   <aside class="card decision-panel" aria-labelledby="decision-heading">
     <h2 id="decision-heading">القرار</h2>
-    $approval
+    <div class="when-approved">
+      <div class="alert" data-tone="success">
+        <p><strong>اعتُمدت النسخة <span class="num">$approved_version</span></strong>بواسطة <bdi>$approver</bdi> — <time class="num" dir="ltr" datetime="$approved_at">$approved_at</time>. رقم الاعتماد <span class="num">$approval_id</span>.</p>
+      </div>
+      <p class="small panel-detail">أُنشئت مهمة إنتاج واحدة لكل نوع من النسخة المعتمدة. لم يُنشر أي محتوى ولم يُصرف أي مبلغ.</p>
+      <p><a class="btn btn-block" href="#tasks-heading">عرض مهام الإنتاج</a></p>
+    </div>
     $actions
   </aside>
 </div>

@@ -1,13 +1,13 @@
 <p class="small panel-detail">أنت تراجع النسخة <span class="num">$version</span>. الاعتماد يخص هذه النسخة تحديدًا، ويُنشئ مهمة إنتاج لكل نوع. لن يُنشر شيء ولن يُصرف أي مبلغ.</p>
-<form method="post" action="/brands/$brand_id/proposals/$proposal_id/versions/$version/approve" class="actions">
-  <button type="submit" class="btn btn-primary">اعتماد النسخة <span class="num">$version</span></button>
+<form method="post" action="$action_base/approve" class="actions">
+  <button type="submit" class="btn btn-primary">$approve_label</button>
 </form>
-<form method="post" action="/brands/$brand_id/proposals/$proposal_id/versions/$version/request-changes" class="stack" novalidate>
+<form method="post" action="$action_base/request-changes" class="stack" novalidate>
   <div class="field">
     <label for="comment">طلب تعديل على النسخة <span class="num">$version</span> <span class="required" aria-hidden="true">*</span></label>
-    <textarea id="comment" name="comment" dir="auto" required maxlength="3000" aria-invalid="$comment_invalid" aria-describedby="comment-error comment-hint">$comment_value</textarea>
+    <textarea id="comment" name="comment" dir="auto" required maxlength="3000" aria-describedby="comment-error comment-hint">$comment_value</textarea>
     <span id="comment-hint" class="hint">ما الذي يجب تغييره ولماذا؟ حتى 3000 حرف.</span>
     <span id="comment-error" class="error">$comment_error</span>
   </div>
-  <button type="submit" class="btn btn-danger-quiet">إرسال طلب التعديل</button>
+  <button type="submit" class="btn btn-danger-quiet">$request_changes_label</button>
 </form>

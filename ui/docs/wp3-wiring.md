@@ -1,6 +1,41 @@
 # WP3 screens ⇄ PR #5 lifecycle contract — frontend handoff
 
 Owner: Claude (ui/). Counterpart: Codex (server, store, contract). Final decision: Ahmed.
+
+## 0. Status: aligned to canonical C1–C8 @ `31aca225aafa461f006563990ea1b843132f4c94`
+Codex published the canonical bindings in `docs/FRONTEND_CONTRACTS.md` ("C1–C8 proposal reads and browser writes") on draft PR #5. The staged templates in `ui/templates/wp3/` now use those names and bindings: `proposal_page`, `proposal`, `version_item`, `change_request_item`, `task_item`, `notice`, `actions_{submit,review,resubmit}`, plus `labels.json` (the live field codes + every backend lifecycle label, overridden with the UI wording).
+Verified by `tools/check_wp3_server.py` against a copy of PR #5 @ `31aca22` with these templates overlaid: the server suite passes (14 tests) and one synthetic proposal goes through draft → submit → 400 → request changes → 409 invalid → 400 resubmit → resubmit → 409 stale → approve → approval retry → task advance → 409 task step → unknown 404, every page rendered by the staged templates (no backend defaults) — 28/28, and 143/143 browser checks on the served pages.
+
+| Item | Canonical binding (31aca22) | Staged template | Status |
+|---|---|---|---|
+| C1 detail | `proposal_page`: status, status_label, version, version_count, brief, versions, change_requests, approval_id/approved_version/approver/approved_at (`""` when not approved), tasks, actions, notice | all used; title is the page `h1` | Match. Absent parts arrive as `""`, so empty notes, the approval block and the pending-tasks state are shown or hidden by CSS on `data-status` / `:empty` instead of extra templates |
+| C1 items | `version_item`, `change_request_item` (row columns), `task_item` (+ kind_label, task_status, task_status_label, advance_form) | all used | Match; change-request status text chosen in the template from `status` (M5) |
+| C2 list | `proposal`: title, brief, status, status_label, version, detail_url | all used | Match |
+| C3 | 303 to detail on success; JSON with `Accept: application/json` | — | Match |
+| C4 | 409 → detail + `notice` (conflict, current_version, message, retained) | `notice` | Match; stale comment stays editable, superseded input read-only in `retained` (M3) |
+| C5 | 400 → detail with `*_error`, values kept | `actions_*` | Match except `aria-invalid` (M1) |
+| C6 | 503 → detail, failure notice, action label becomes «أعد المحاولة» | `notice`, `*_label` | Match |
+| C7 | `ui/labels.json` over Arabic defaults: status.*, task_status.*, kind.*, conflict.*, failure, retry, comment_*, invalid_fields | `templates/wp3/labels.json` | Match |
+| C8 | flat names above | same names | Match |
+
+### Mismatches for Codex (none blocks the templates; M1–M4 should be settled before live wiring)
+- **M1 `aria-invalid`.** Action templates get `*_error` but no `comment_invalid` / `title_invalid` / `brief_invalid` (`true|false`), so a failing field cannot be marked invalid as A1/A2 do; the message is still linked by `aria-describedby`. Please pass the three tokens.
+- **M2 Task advance form is built in Python.** `advance_form` markup, classes and wording come from `proposal_view.py`; the button text is the next *status* («مكتمل», «قيد التنفيذ»), which reads as a state, not an action, and gives no kind context to assistive tech. Please render it from a `task_advance` template with `advance_url`, `next_status`, `next_status_label`, `kind_label`, or pass those as `task_item` bindings.
+- **M3 Retained input.** The read-only `<textarea>`s are labelled with the raw field key (`aria-label="brief"`) and lack `dir="auto"`. Please use a localized label (e.g. labels `field.title|brief|comment`) and `dir="auto"`.
+- **M4 Brand nav on detail.** `proposal_page()` renders with an empty `brand_nav`; the brand switcher (A5) disappears on proposal pages. Please pass the same nav as the brand page.
+- **M5 Change-request status label.** `change_request_item` gets `status` but no label; the template picks the text from the token for now. A `status_label` (labels `cr_status.open|resolved`) would keep all wording in labels.
+- **M6 Timestamps.** `created_at` / `approved_at` are SQLite `YYYY-MM-DD HH:MM:SS` (UTC, no zone). Prefer ISO 8601 with `Z`; display format waits on D-004. Legacy change requests have `""` (hidden).
+- **M7 Action captions.** «إرسال للمراجعة», «اعتماد الإصدار N», «طلب تعديل», «إعادة الإرسال» are server constants; move them to `ui/labels.json` like the other copy.
+- **C9 Operator display name** remains open: owner/approver/author show `fixture-pilot-operator`.
+
+### Notes on Codex's frontend gaps (PR #5 comment 7670768296)
+- Parity 22/25: expected. `HM_SERVER` in the prototype ports the A1–A7 brand list at `b839f47`; C2 adds link, status and version. It will be re-ported when PR #5 is in `main`.
+- `check_pages.cjs` now serves pages over loopback HTTP, so it no longer needs `file://` navigation.
+- Prototype console errors: the prototype now declares an empty favicon. `prototype/tokens.css` could not be reproduced here (served from `ui/`, 0 console errors in AR/EN desktop/mobile); the exact static-server command would help.
+
+---
+*Earlier review (§1–§4) against `f382c4d`, kept for history. Items C1–C8 are now addressed by the canonical contract above.*
+
 Reviewed: draft PR #5 `backend/wp3-proposal-lifecycle` @ `f382c4d830788bd52462a007a49de99aa5110b1f` (base `4fc9326`), against `main` @ `f257e01` (PR #4 UI) and the J1 prototype (`ui/prototype/`).
 Method: read `docs/FRONTEND_CONTRACTS.md` "WP3 local lifecycle", `lifecycle.py`, `server.py`, `store.py`; ran PR #5 merged with `main` in a throw-away worktree (suite OK) and drove every route over HTTP with synthetic input. PR #5's branch was not changed.
 Status: **live wiring deferred until the bindings below are agreed.** The UI keeps working on synthetic fixtures.
@@ -49,8 +84,8 @@ What already fits the UI design: the version in the URL is the version the user 
 All notices: Arabic RTL, user text in `<bdi>`, no brand data on generic pages, no colour-only meaning.
 
 ## 4. UI-only work (no contract change)
-- U1 **Done (staged).** Templates and labels for C1–C10 in `ui/templates/wp3/` (+ `labels.json` = live codes + lifecycle keys), using the existing tokens, chips, decision panel, timeline and state patterns. CSS additions are in `ui/static/app.css` (D-022).
-- U2 **Done.** `ui/tools/render_wp3.py` composes 15 fixture pages through the live `page.html` with the proposed bindings (draft, in review v1/v2, changes requested, approved with mixed and finished tasks, 409 stale ×2, 409 invalid, 400 comment, 400 resubmit, 503 approve, 503 resubmit, C2 brand list, generic 404) and runs 135 checks: exact binding sets, every action posts to the current version with the contract's fields, only the next task step is offered, no decision forms for an old version after a 409, kept input escaped, only failing fields invalid, one focus target, `<bdi>` on user headings. `ui/tools/check_pages.cjs` adds 165 browser checks at 1280 and 390 px (RTL heading alignment, no overflow, focus on the notice, mobile panel size, axe WCAG 2.2 AA). Screens: `screens/wp3-{desktop,mobile}-*.png`.
+- U1 **Done (staged), aligned to canonical C1–C8 @ `31aca22`.** Templates and labels in `ui/templates/wp3/`; CSS additions in `ui/static/app.css` (D-021, D-022).
+- U2 **Done.** `ui/tools/render_wp3.py` ports `proposal_view.render_detail()` and the C2 brand list at `31aca22` and renders 16 fixture pages (every status, 409 stale editable / read-only, 409 invalid, 400 comment / resubmit, 503 approve / resubmit / task, C2 list, generic 404): 134 checks. `ui/tools/check_wp3_server.py` runs the real server: 28 checks. `ui/tools/check_pages.cjs` (loopback HTTP): 176 fixture-page and 143 server-page browser checks. Screens: `screens/wp3-server-*.png`, `screens/wp3-fixture-*.png`.
 - U3 Prototype alignment: owner = the workspace operator, one-step task advance, the two 409 messages above.
 - U4 Creative review (B8) and permissions (B5) stay prototype-only.
 Live wiring (moving templates to `ui/{name}.html`, parity against PR #5's server) starts once C1–C7 are agreed and in `main`.

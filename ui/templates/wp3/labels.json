@@ -9,13 +9,16 @@
  "status.in_review": "قيد المراجعة",
  "status.changes_requested": "مطلوب تعديل",
  "status.approved": "معتمد",
- "cr_status.open": "طلب مفتوح",
- "cr_status.resolved": "تمت المعالجة",
  "task_status.todo": "للتنفيذ",
  "task_status.in_progress": "قيد التنفيذ",
  "task_status.done": "مكتمل",
  "kind.copy": "النصوص",
  "kind.design": "التصميم",
  "kind.video": "الفيديو",
- "kind.voice": "التعليق الصوتي"
+ "kind.voice": "التعليق الصوتي",
+ "conflict.stale_version": "وصلت نسخة أحدث منذ فتحت الصفحة.",
+ "conflict.invalid_transition": "لم يعد هذا الإجراء متاحًا بحالة المقترح الحالية.",
+ "failure": "لم يُحفظ الإجراء.",
+ "retry": "أعد المحاولة",
+ "invalid_fields": "لم يُرسل. صحّح الحقل المشار إليه."
 }

@@ -6,9 +6,11 @@
    - a page with a [data-focus] notice puts keyboard focus on it on load;
    - on mobile, a sticky decision panel never covers more than 40% of the viewport;
    - axe-core WCAG 2.2 AA (when axe.min.js is given);
-   and saves a full-page screenshot. Pages are self-contained (inline CSS), so they load from file://.
+   and saves a full-page screenshot. Pages are served from a loopback HTTP server started here
+   (file:// navigation is blocked in some browser policies); they are self-contained (inline CSS).
    Requires `playwright`. */
 const fs = require("fs");
+const http = require("http");
 const path = require("path");
 const { chromium } = require("playwright");
 
@@ -21,11 +23,19 @@ let failures = 0, passes = 0;
 const check = (ok, msg) => { console.log((ok ? "PASS " : "FAIL ") + msg); ok ? passes++ : failures++; };
 
 (async () => {
+  const server = http.createServer((req, res) => {
+    const name = decodeURIComponent(new URL(req.url, "http://x").pathname.slice(1));
+    if (!files.includes(name)) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    res.end(fs.readFileSync(path.join(dir, name)));
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const origin = `http://127.0.0.1:${server.address().port}/`;
   const browser = await chromium.launch();
   for (const [label, viewport] of [["desktop", { width: 1280, height: 900 }], ["mobile", { width: 390, height: 844 }]]) {
     const page = await browser.newPage({ viewport });
     for (const f of files) {
-      await page.goto("file://" + path.resolve(dir, f));
+      await page.goto(origin + encodeURIComponent(f));
       const r = await page.evaluate(() => {
         const heads = [];
         for (const h of document.querySelectorAll("h1, h2, h3")) {
@@ -64,6 +74,7 @@ const check = (ok, msg) => { console.log((ok ? "PASS " : "FAIL ") + msg); ok ? p
     await page.close();
   }
   await browser.close();
+  server.close();
   console.log(`\n${passes} passed, ${failures} failed`);
   process.exit(failures ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

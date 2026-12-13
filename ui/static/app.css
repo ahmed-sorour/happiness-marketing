@@ -336,15 +336,37 @@ main { padding: var(--space-5) var(--space-5) var(--space-8); min-width: 0; }
 .lead { margin-block: calc(-1 * var(--space-3)) var(--space-5); }
 .card-title { font-size: var(--text-lg); margin: 0; }
 
-/* ---------- WP3 proposal page (server-rendered, no JS) ---------- */
-.proposal-meta { flex-wrap: wrap; gap: var(--space-3); margin-block-end: var(--space-4); }
-.proposal-meta + .alert { margin-block-end: var(--space-4); }
+/* ---------- WP3 proposal page (server-rendered, no JS) ----------
+   The canonical bindings (FRONTEND_CONTRACTS.md C1-C8) pass "" for absent parts, so empty and
+   status-dependent blocks are shown or hidden here rather than by extra templates. */
+.proposal-meta { margin-block-end: var(--space-4); }
+.notice-slot:not(:empty) { margin-block-end: var(--space-4); }
 .decision-panel form + form { margin-block-start: var(--space-4); padding-block-start: var(--space-4); border-block-start: 1px solid var(--ink-200); }
-.timeline li[data-current="true"]::after { border-color: var(--info); background: var(--info); }
+.decision-panel .when-approved + * { margin-block-start: var(--space-3); }
+.timeline li:first-child::after { border-color: var(--info); background: var(--info); }
+.cr-list:not(:empty) + .if-empty, .timeline:not(:empty) + .if-empty { display: none; }
+.review:not([data-status="approved"]) .when-approved, .review[data-status="approved"] .unless-approved { display: none; }
+.chip[data-status="open"] [data-when="resolved"], .chip[data-status="resolved"] [data-when="open"] { display: none; }
+.page-body time:empty { display: none; }
+.task-advance form + .task-final { display: none; }
+.task-advance form { margin: 0; }
+.task-advance button {
+  display: inline-flex; align-items: center; min-height: 36px; padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--ink-300); border-radius: var(--radius-md); background: var(--surface); color: var(--ink-900);
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.task-advance button:hover { background: var(--ink-100); }
+.alert[data-conflict=""] { background: var(--danger-subtle); border-color: #f1b8b2; color: var(--danger); }
+.alert[data-conflict=""] .if-conflict, .alert:not([data-conflict=""]) .if-no-conflict { display: none; }
+.alert[data-conflict] { display: block; }
+.retained:empty, .retained-caption:has(+ .retained:empty) { display: none; }
+.retained-caption { margin-block-start: var(--space-2) !important; }
+.retained textarea { display: block; width: 100%; margin-block-start: var(--space-2); font: inherit; color: var(--ink-900); background: var(--surface); border: 1px solid var(--ink-300); border-radius: var(--radius-md); padding: var(--space-2); }
+.page-body time { white-space: nowrap; }
 @media (max-width: 959px) {
-  /* A panel holding a text form cannot be a sticky bar: it would cover the content. */
-  .decision-panel:has(.field, .alert) { position: static; box-shadow: none; border-radius: var(--radius-lg); margin-inline: 0; padding: var(--space-4); }
-  .decision-panel:has(.field, .alert) .panel-detail { display: block; }
+  /* A panel holding a text form or the approval cannot be a sticky bar: it would cover the content. */
+  .decision-panel:has(.field), .review[data-status="approved"] .decision-panel { position: static; box-shadow: none; border-radius: var(--radius-lg); margin-inline: 0; padding: var(--space-4); }
+  .decision-panel:has(.field) .panel-detail, .review[data-status="approved"] .decision-panel .panel-detail { display: block; }
 }
 @media (max-width: 599px) {
   /* Task table as stacked rows: kind as the row title, then owner, status and the next step. */
@@ -354,4 +376,3 @@ main { padding: var(--space-5) var(--space-5) var(--space-8); min-width: 0; }
   .task-table th, .task-table td { padding: 0; border: 0; background: none; }
   .task-table td:nth-of-type(1) { grid-column: 1 / -1; overflow-wrap: anywhere; color: var(--ink-600); }
 }
-.page-body time { white-space: nowrap; }
