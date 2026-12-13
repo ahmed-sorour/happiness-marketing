@@ -1,4 +1,5 @@
 """Scoped application views and commands for the local deterministic Director."""
+from contextvars import ContextVar
 import json
 import re
 import secrets
@@ -91,9 +92,16 @@ LABELS = {
 }
 
 
+catalog = ContextVar("director_catalog", default=LABELS)
+
+
+def copy(key, default):
+    return catalog.get().get("director." + key, default)
+
+
 def label(group, key):
     lookup = group + "." + key if key else ""
-    return LABELS.get("director." + lookup, LABELS.get(lookup, "غير محدد")) if key else ""
+    return copy(lookup, catalog.get().get(lookup, "غير محدد")) if key else ""
 
 
 def utc(value):
@@ -149,7 +157,7 @@ def grant_data(d, db, key):
 
 def attempt_usage(attempt):
     running = attempt["status"] == "running"
-    missing = "—" if running else LABELS.get("director.usage.unknown", "غير معروف")
+    missing = "—" if running else copy("usage.unknown", "غير معروف")
     def measured(column):
         value = attempt[column]
         return missing if value is None else value
@@ -165,7 +173,7 @@ def attempt_usage(attempt):
                 estimate_text=missing if estimate is None else f"{estimate} µUSD")
 
 
-def terminal_notice(status, close_reason, rows):
+def terminal_notice(status, close_reason, rows, reasons):
     if close_reason:
         return label("ev", "close." + close_reason)
     if status != "failed":
@@ -173,9 +181,11 @@ def terminal_notice(status, close_reason, rows):
     summaries = []
     for row in rows:
         if row["state"] == "failed":
-            template = LABELS.get("director.run.failed_detail", "فشلت «{step}» بعد {n} محاولات.")
+            template = copy("run.failed_detail", "فشلت «{step}» بعد {n} محاولات.")
             if row["attempt_number"] == 0:
-                template = LABELS.get("director.run.failed_budget", "رُفضت «{step}» قبل المحاولة الأولى لتجاوز سقف الرموز.")
+                template = copy("run.failed_budget", "رُفضت «{step}» قبل المحاولة الأولى لتجاوز سقف الرموز.")
+            elif reasons.get(row["node_key"]) == "budget":
+                template = copy("run.failed_after_budget", "رُفضت المحاولة التالية للخطوة «{step}» لتجاوز سقف الرموز بعد {n} محاولات.")
             summaries.append(template.format(step=row["node_label"], n=row["attempt_number"]))
     return " ".join(summaries)
 
@@ -186,7 +196,7 @@ def usage(attempts, ceiling, estimate):
     unknown = sum(a["status"]!="running" and a["input_tokens"] is None for a in attempts)
     return dict(settled_tokens=settled,reserved_tokens=reserved,used_tokens=settled+reserved,
                 ceiling_percent=100*(settled+reserved)//ceiling,ceiling_tokens=ceiling,
-                unknown_attempts=unknown,estimate_label="تقدير جزئي" if unknown else "التكلفة التقديرية",
+                unknown_attempts=unknown,estimate_label=copy("usage.partial","تقدير جزئي") if unknown else copy("usage.estimate","التكلفة التقديرية"),
                 estimated_microusd=estimate,estimated_usd=f"{estimate//1000000}.{estimate%1000000:06d}",
                 actual_usd="$0",usage_rows=[attempt_usage(a) for a in attempts])
 
@@ -241,7 +251,7 @@ def run_view(d, key, cursor, limit):
         created_at=utc(run["created"]),finished_at=utc(run["finished"]),progress_done=sum(n["state"]=="succeeded" for n in rows),
         progress_total=len(rows),next_wake=utc(data["next_wake"]),refresh_after=max(0,data["next_wake"]-int(d.clock())) if active else "",
         cancel_form=form(url+"/cancel",f"إلغاء التشغيل {key}: "+", ".join(n["node_key"] for n in rows if n["state"] in ("waiting","ready","running","retry_wait")),intent()) if active else "",
-        close_reason=reasons.get(None,""),run_notice=terminal_notice(run["status"],reasons.get(None,""),rows),node_rows=rows,artifact_rows=items,audit_rows=events,
+        close_reason=reasons.get(None,""),run_notice=terminal_notice(run["status"],reasons.get(None,""),rows,reasons),node_rows=rows,artifact_rows=items,audit_rows=events,
         audit_range=f'{events[0]["seq"]}–{events[-1]["seq"]}' if events else "",audit_start_url=page(0) if cursor else "",
         audit_prev_url=page(max(0,cursor-limit)) if cursor else "",audit_next_url=page(data["next_cursor"]) if len(events)==limit else "",
         rerun_url=f"{base}/proposals/{plan['proposal']}/execution-plan" if not active else "",tariff=data["tariff"],
@@ -318,7 +328,9 @@ def present(handler,brand,brands,model,status=200):
                 rows.append(render(partial, **fields))
             slots[name] = "".join(rows)
     body=render(template,body=body,**slots)
-    return handler.page("مدير التسويق",body,status,handler.brand_nav(brand,brands))
+    view_name=template.removeprefix("director_")
+    title=copy(view_name+".title", {"plan":"خطة التنفيذ","grant":"إيصال التفويض","run":"التشغيل","notice":"إشعار"}[view_name])
+    return handler.page(title,body,status,handler.brand_nav(brand,brands))
 
 
 def command_fields(handler, action):
@@ -370,7 +382,7 @@ def handle(handler, db, match, action, brands, raw):
             try:
                 ceiling=number(value.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩","0123456789")),1,1000000)
             except Refusal:
-                ceiling_error="أدخل قيمة بين 1 و1000000"
+                ceiling_error=copy("error.invalid_ceiling","أدخل قيمة بين 1 و1000000")
                 ceiling=100000
             version=number(params.get("version",approved["version"]))
             aid=number(params.get("approval",approved["id"]),1)
@@ -388,7 +400,7 @@ def handle(handler, db, match, action, brands, raw):
                 node_rows=[dict(node_key=name,node_label=label("node",name),role_label=label("role",spec["role"]),dependency_keys=" ".join(spec["parents"]),dependency_labels=", ".join(label("node",p) for p in spec["parents"]),state="",state_label="",attempt_number=0,max_attempts=plan["policy"]["attempts"],last_result="",last_result_label="",lease_deadline="",next_attempt_at="",blocked_by_label="",failure_reason_label="",artifact_url="",**spec) for name,spec in plan["nodes"].items()],notice=ceiling_error,
                 ceiling_value=value,ceiling_error=ceiling_error,ceiling_invalid_attr=invalid,
                 ceiling_form=f'<form><label>سقف الرموز<input name="ceiling" value="{escape(value)}"{invalid}></label><span id="ceiling-error">{ceiling_error}</span><button>معاينة</button></form>',
-                grant_link=link(f"{base}/execution-grants/{prior[0]}","عرض التفويض") if prior else "",
+                grant_link=link(f"{base}/execution-grants/{prior[0]}",copy("link.grant","عرض التفويض")) if prior else "",
                 authorize_form="" if ceiling_error or prior else form(url+"/execution-grants","تفويض تشغيل محلي",fields),
                 confirm_error="",confirm_invalid_attr="",receipt_url=url)
             return present(handler,brand,brands,model,400 if ceiling_error else 200)
@@ -398,7 +410,7 @@ def handle(handler, db, match, action, brands, raw):
                 approval_id=plan["approval"],approved_version=plan["version"],actor_label=label("actor",grant["actor"]),
                 issued_at=utc(grant["issued"]),expires_at=utc(grant["expires"]),ceiling_tokens=plan["ceiling"],
                 attempt_limit=plan["policy"]["attempts"],digest=grant["digest"],
-                run_link=link(f"{base}/execution-runs/{run['id']}","عرض التشغيل") if run else "",
+                run_link=link(f"{base}/execution-runs/{run['id']}",copy("link.run","تشغيل {id} · {status}").format(id=run["id"],status=label("rs",run["status"]))) if run else "",
                 start_form=form(url+"/runs","بدء التشغيل",intent()) if not reason and not run else "",
                 revoke_form=form(url+"/revoke","سحب التفويض",intent()) if not reason and (not run or run["status"]=="running") else "",
                 revoke_note=f"سيتوقف التشغيل {run['id']}" if run and run["status"]=="running" else "",receipt_url=url)

@@ -46,8 +46,20 @@ director_web.LABELS.update(LABELS)
 
 
 def render(template_name, **fields):
+    if template_name.startswith("director_") or template_name == "execution_item":
+        labels = {"l_" + k[9:].replace(".", "_").replace("-", "_"): escape(v)
+                  for k,v in director_web.catalog.get().items() if k.startswith("director.")}
+        fields = {**labels, **fields}
     path = UI / f"{template_name}.html"
     source = path.read_text(encoding="utf-8") if path.exists() else DEFAULTS[template_name]
+    if template_name == "page" and fields.pop("english_shell", False):
+        # Translate only trusted shell markup, before inserting brand names or proposal content.
+        for arabic,english in (
+                ('lang="ar" dir="rtl"', 'lang="en" dir="ltr"'),
+                ("مساحة التسويق","Marketing workspace"),("تخطَّ إلى المحتوى","Skip to content"),
+                ("وضع البيانات","Data mode"),("بيئة تطوير محلية — بيانات تجريبية، ليست نتائج فعلية","Local development · synthetic data"),
+                ("تبديل البراند","Switch brand"),("البراند:","Brand:")):
+            source = source.replace(arabic,english)
     # Supply slots missing from the original flat templates until #4 lands.
     slots = Template(source).get_identifiers()
     if template_name == "proposal_page" and "execution_items" not in slots:
@@ -66,7 +78,14 @@ def render(template_name, **fields):
 
 
 class WorkspaceServer(ThreadingHTTPServer):
-    def __init__(self, address, db_path, tenant):
+    def __init__(self, address, db_path, tenant, *, lang="ar"):
+        if lang not in ("ar","en"):
+            raise ValueError("Unsupported workspace language")
+        self.lang = lang
+        self.catalog = director_web.LABELS
+        if lang == "en":
+            self.catalog = json.loads((UI / "labels.en.json").read_text(encoding="utf-8"))
+            self.catalog.setdefault("director.run.failed_after_budget", "“{step}” was refused another attempt after {n} attempts: over the token ceiling.")
         self.db_path = db_path
         self.tenant = tenant
         super().__init__(address, Handler)
@@ -76,7 +95,7 @@ class Handler(BaseHTTPRequestHandler):
     server: WorkspaceServer
 
     def page(self, title, body, status=200, nav=""):
-        data = render("page", title=escape(title), body=body, brand_nav=nav).encode()
+        data = render("page", english_shell=self.server.lang=="en", title=escape(title), body=body, brand_nav=nav).encode()
         self.send_response(status)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
@@ -170,10 +189,10 @@ class Handler(BaseHTTPRequestHandler):
             if self.wants_json():
                 return self.json_response(dict(proposal=dict(model["proposal"]),execution_items=items,
                                                execution_plan_url=plan_url,execution_next_url=more))
-            model["execution_items"] = director_web.link(plan_url,"معاينة خطة التنفيذ") + "".join(
+            model["execution_items"] = director_web.link(plan_url,director_web.copy("link.plan","معاينة خطة التنفيذ")) + "".join(
                 render("execution_item", **proposal_view.scalars(item),
-                       run_link=director_web.link(item["run_url"],f"تشغيل {item['run_id']} · {item['status_label']}"))
-                for item in items) + director_web.link(more,"المزيد")
+                       run_link=director_web.link(item["run_url"],director_web.copy("link.run","تشغيل {id} · {status}").format(id=item["run_id"],status=item["status_label"])))
+                for item in items) + director_web.link(more,director_web.copy("link.more","المزيد"))
         body = proposal_view.render_detail(model, feedback or {}, render, LABELS)
         return self.page(model["proposal"]["title"], body, status, self.brand_nav(brand, brands))
 
@@ -225,6 +244,13 @@ class Handler(BaseHTTPRequestHandler):
         self.dispatch()
 
     def dispatch(self):
+        token = director_web.catalog.set(self.server.catalog)
+        try:
+            self.dispatch_localized()
+        finally:
+            director_web.catalog.reset(token)
+
+    def dispatch_localized(self):
         if not self.allowed():
             return self.error_page(403)
         try:
@@ -287,13 +313,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--db")
     parser.add_argument("--tenant", choices=store.FIXTURES, default="pilot")
+    parser.add_argument("--lang", choices=("ar","en"), default="ar")
     parser.add_argument("--port", type=int, default=3000)
     args = parser.parse_args()
     filename = "marketing.sqlite3" if args.tenant == "pilot" else f"{args.tenant}.sqlite3"
     args.db = args.db or str(ROOT / ".local" / filename)
     store.initialize(args.db, args.tenant)
-    server = WorkspaceServer(("127.0.0.1", args.port), args.db, args.tenant)
-    worker = Worker(args.db, args.tenant)
+    server = WorkspaceServer(("127.0.0.1", args.port), args.db, args.tenant, lang=args.lang)
+    worker = Worker(args.db, args.tenant, lang=args.lang)
     worker.start()
     try:
         server.serve_forever()

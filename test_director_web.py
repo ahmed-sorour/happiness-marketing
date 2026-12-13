@@ -151,8 +151,9 @@ class ApplicationTest(unittest.TestCase):
             capture("unavailable",grant+"/runs",503,{"request_key":"f"*32})
         run=self.request(grant+"/runs",{"request_key":"8"*32})[1]
         capture("running",run)
-        worker=self.director
+        worker=Director(self.path,"pilot","royal-fit-hub")
         worker.actor="local-worker"
+        self.assertNotEqual(self.director.actor,worker.actor)
         now=int(worker.clock())
         worker.clock=lambda:now
         token=worker.claim(1)[0]
@@ -204,3 +205,29 @@ class ApplicationTest(unittest.TestCase):
         capture("revoked",url)
         fields=dict(request_key="1"*32,version="1",approval="1",ceiling="200",digest="0"*64)
         capture("stale",self.proposal+"/execution-grants",409,fields)
+
+    def test_retry_budget_denial_names_attempted_step(self):
+        d = self.director
+        preview = d.preview(1,1,1)
+        grant = d.authorize(1,1,1,preview["digest"],"measure")
+        sample = d.start(grant["grant_id"],"measure")
+        worker = Director(self.path,"pilot","royal-fit-hub")
+        worker.actor = "local-worker"
+        worker.claim(sample)
+        reservation = d.inspect(sample)["attempts"][0]["reserved"]
+        d.cancel(sample,"stop")
+        # The ceiling participates in the content digest: allow a few tokens of headroom.
+        ceiling = reservation + 8
+        p = d.preview(1,1,1,ceiling)
+        grant = d.authorize(1,1,1,p["digest"],"bounded",ceiling)
+        run = d.start(grant["grant_id"],"bounded")
+        token = worker.claim(run)[0]
+        worker.complete(run,token,director_fixture.TypedFailure("transient"))
+        now = int(worker.clock()) + 5
+        worker.clock = lambda: now
+        worker.step(run)
+        model = self.request(self.base+f"/execution-runs/{run}?limit=1")[2]
+        self.assertEqual(model["status"],"failed")
+        self.assertEqual(model["node_rows"][0]["attempt_number"],1)
+        self.assertIn("سقف",model["run_notice"])
+        self.assertNotIn("قبل المحاولة الأولى",model["run_notice"])
