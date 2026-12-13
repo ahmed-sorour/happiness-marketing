@@ -88,7 +88,7 @@ All notices: Arabic RTL, user text in `<bdi>`, no brand data on generic pages, n
 
 ## 4. UI-only work (no contract change)
 - U1 **Done (staged), aligned to C1–C8 + M1–M7/C9 @ `6a71166`.** Templates and labels in `ui/templates/wp3/`; CSS additions in `ui/static/app.css` (D-021, D-022).
-- U2 **Done.** `ui/tools/render_wp3.py` ports `proposal_view.render_detail()` and the C2 brand list at `6a71166` and renders 16 fixture pages (every status, 409 stale editable / read-only, 409 invalid, 400 comment / resubmit, 503 approve / resubmit / task, C2 list, generic 404): 148 checks. `ui/tools/check_wp3_server.py` runs the real server: 35 checks. `ui/tools/check_pages.cjs` (loopback HTTP): 176 fixture-page and 143 server-page browser checks. Screens: `screens/wp3-server-*.png`, `screens/wp3-fixture-*.png`.
+- U2 **Done.** `ui/tools/render_wp3.py` ports `proposal_view.render_detail()` and the C2 brand list at `6a71166` and renders 16 fixture pages (every status, 409 stale editable / read-only, 409 invalid, 400 comment / resubmit, 503 approve / resubmit / task, C2 list, generic 404): 150 checks. `ui/tools/check_wp3_server.py` runs the real server: 35 checks. `ui/tools/check_pages.cjs` (loopback HTTP): 176 fixture-page and 143 server-page browser checks. Screens: `screens/wp3-server-*.png`, `screens/wp3-fixture-*.png`.
 - U3 Prototype alignment: owner = the workspace operator, one-step task advance, the two 409 messages above.
 - U4 Creative review (B8) and permissions (B5) stay prototype-only.
 Live wiring (moving templates to `ui/{name}.html`, parity against PR #5's server) starts once C1–C7 are agreed and in `main`.

@@ -341,6 +341,8 @@ def main(out: Path) -> int:
     a503 = body["p-503-approve.html"]
     check(pages["p-503-approve.html"][0] == 503 and LABELS["failure"] in a503 and f'approve" class="actions">\n  <button type="submit" class="btn btn-primary">{LABELS["retry"]}' in a503, "503 approve: failure notice; approve button reads retry")
     check(f">{escape(TYPED)}</textarea>" in body["p-503-resubmit.html"] and LABELS["retry"] in body["p-503-resubmit.html"], "503 resubmit: input kept, retry")
+    check(all("احتفظنا بما كتبته" not in body[n] for n in body), "failure notice makes no claim about kept input (Gemini WP3-M3)")
+    check('class="retained"></div>' in a503, "503 approve: no retained input, so the retained caption is hidden by CSS")
     t503 = body["p-503-task.html"]
     check(f'value="in_progress">{LABELS["advance.retry"].replace("{kind}", LABELS["kind.video"])}</button>' in t503, "503 task: that task's button reads retry with its kind")
     check("status" not in t503.split('id="notice"')[1].split("</div>")[0] or "in_progress" not in t503.split('id="notice"')[1].split("</div>")[0], "503 task: machine status not echoed in the notice (M3)")
