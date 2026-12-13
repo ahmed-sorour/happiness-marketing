@@ -1,65 +1,36 @@
-# Frontend ⇄ Server Integration — binding proposal v2
+# Frontend ⇄ Server Integration — aligned to canonical contract v1
 
 Owner: Claude (ui/). Counterpart: Codex (server.py, store.py, tests, contracts). Final decision: Ahmed.
-Baseline: `docs/FRONTEND_CONTRACTS.md` and `server.py` on `foundation/tenant-workspaces` @ `2ca68069b43356db8163900b8889bfa9ab9b7bdc` (draft PR #1).
-Review that produced items A1–A7 / B1–B8: PR #1 review 6318353477, tracked in Issue #3. Also covers Gemini findings F-04 and F-09 (PR #1).
+**Canonical contract:** `docs/FRONTEND_CONTRACTS.md` on draft PR #1 @ `b839f47f8cb9744065e00b8f34bfaee69c61f956` ("Claude handoff A1–A7"). `docs/contract.ar.md` now points to it (Gemini F-04 resolved).
+History: review 6318353477 (A1–A7, B1–B8) → proposal v2 (PR #4 @ `0271590`) → Codex published the canonical bindings in `5d8ad8e`/`b839f47` → staged templates aligned in this branch.
 
-**Status: proposal.** Nothing here changes server behaviour until Codex amends the contract. Templates below are staged in `ui/templates/` under their **final file names**; wiring = moving them to `ui/{name}.html` after PR #1 reaches `main` (see §5).
+Templates are staged in `ui/templates/` under their final names. Wiring = `git mv ui/templates/*.html ui/` and `ui/templates/labels.json ui/labels.json` once PR #1 is in `main` (§5).
 
-## 1. Rendering rules (unchanged from v1, made explicit — A6)
-- `string.Template(...).substitute(**fields)`, strict. The server's existing `render(template_name, **fields)` is compatible as-is.
-- Three kinds of binding:
-  - **S — escaped scalar**: `html.escape(value)` (quote=True). All user and display text.
-  - **F — fragment**: output of rendering another `ui/` template; inserted verbatim. Only the bindings listed as F below.
-  - **K — key**: application-controlled slug (`brand_id`, matches `[a-z-]+`) or fixed token (`"true"`/`"false"`, `"page"`/`"false"`). Never user input.
-- UI copy lives in `ui/`: static text in templates, variable text (page titles, field errors, status labels) in `ui/templates/labels.ar.json`. The server reads that file; it does not hard-code Arabic strings.
-- Reference implementation of every rule below: `ui/tools/render_preview.py` (`brands_page`, `brand_page`, `error_page`). Its `SPEC` table is checked against the templates on every run.
+## 1. Rendering rules (canonical)
+- Flat `ui/{name}.html`, `string.Template.substitute`. Trusted fragments: `body`, `proposals`, `brand_nav`, `form_errors`. Every other scalar is escaped once by the server; `brand_id` is a controlled `[a-z-]+` slug.
+- Field messages: `ui/labels.json`, flat `{code: Arabic text}` for `title_required`, `title_too_long`, `brief_required`, `brief_too_long`.
+- Foundation keeps temporary fallbacks (built-in `error`, `form_errors`, `proposals_empty`, `brand_nav_item` templates, default labels, and slot injection into the old `brand.html`/`page.html`) until these templates land.
 
-## 2. Templates and bindings (A1–A7)
+## 2. Templates and bindings (as staged)
+| File | Server passes (b839f47) | Staged template uses |
+|---|---|---|
+| `page.html` | `title`, `body`, `brand_nav` | all three; renders `<h1>$title</h1>` and wraps `brand_nav` in `<nav><ul>…</ul></nav>` (hidden when empty) |
+| `card.html` | `brand_id`, `name` | both; `GET /` body is the joined cards (grid via CSS) |
+| `brand_nav_item.html` | `brand_id`, `name`, `current` (`page`/`false`) | all three |
+| `brand.html` | `brand_id`, `name`, `proposals`, `form_errors`, `title_value`, `brief_value`, `title_error`, `brief_error`, `title_invalid`, `brief_invalid` | all ten |
+| `proposal.html` | `title`, `brief` | both |
+| `proposals_empty.html` | — | — |
+| `form_errors.html` | `title_error`, `brief_error` | none (field messages render beside each field; the summary is a focusable alert) |
+| `error.html` | `status_code`, `heading`, `message` (server constants) | `status_code`, `message`; `heading` is shown as the page `h1` via `title` |
 
-| File (final path `ui/…`) | Bindings | Used for | v1 today |
-|---|---|---|---|
-| `page.html` | `title` S, `brand_nav` F, `body` F | every response | `title`, `body` (adds `brand_nav`) |
-| `brands.html` | `cards` F | body of `GET /` | **new** (today body = joined cards) |
-| `card.html` | `brand_id` K, `name` S | one per brand in `cards` | unchanged |
-| `brand_nav.html` | `items` F | `brand_nav` on brand pages | **new** (A5) |
-| `brand_nav_item.html` | `brand_id` K, `name` S, `current` K (`page`/`false`) | one per tenant brand | **new** (A5) |
-| `brand.html` | `brand_id` K, `name` S, `proposals` F, `form_errors` F, `title_value` S, `brief_value` S, `title_error` S, `brief_error` S, `title_invalid` K, `brief_invalid` K | body of `GET /brands/{id}` and of the validation 400 | adds `name` (A5) and form bindings (A1) |
-| `proposal.html` | `title` S, `brief` S | one per draft in `proposals` | unchanged |
-| `proposals_empty.html` | — | `proposals` when the brand has none | **new** (A4); replaces the string in `server.py` |
-| `form_errors.html` | — | `form_errors` on validation 400, else `""` | **new** (A1) |
-| `error_404.html` | — | body of every 404 | **new** (A3) |
-| `error_403.html` | — | body of every 403 (Host / Origin denial) | **new** (A3) |
-| `error_400.html` | — | body of a malformed-request 400 (bad length, too many fields, wrong content type) | **new** (A3) |
+Responses: `GET /` → title «البراندات», nav `""`. Brand page and validation 400 → title = brand name, nav = joined items. 400 / 403 / 404 / 503 → `error.html`, nav `""`, no reflection.
 
-### Per-response composition
-| Response | `title` | `brand_nav` | `body` |
-|---|---|---|---|
-| `GET /` 200 | `labels.page_titles.brands` | `""` (cards are the navigation) | `brands.html` |
-| `GET /brands/{id}` 200 | brand name | `brand_nav.html` (all tenant brands, `current="page"` on this one) | `brand.html`, empty values, errors `""`, invalid `"false"`, `form_errors` `""` |
-| `POST …/proposals` **validation 400** (A1) | `labels.page_titles.form_error_prefix + " · " + name` | as above | `brand.html` with **submitted values as received** (escaped), `*_error` from `labels.field_errors[code]`, `*_invalid="true"` on failing fields, `form_errors.html` |
-| 404 (unknown **or** inaccessible brand, unknown path) | `labels.page_titles.error_404` | `""` | `error_404.html` |
-| 403 (Host / Origin / future Sec-Fetch-Site denial) | `labels.page_titles.error_403` | `""` | `error_403.html` |
-| malformed-request 400 | `labels.page_titles.error_400` | `""` | `error_400.html` |
-
-**Isolation guarantees the UI relies on (A3):** the three error bodies have **no bindings** and the error responses pass `brand_nav=""`, so they cannot carry brand names, slugs, the requested path, or tenant data. A 404 for an unknown brand is byte-identical to a 404 for another tenant's brand (asserted in `render_preview.py`). Codex should keep the same property server-side (same status, same body, no differing headers).
-
-### A2 — validation result
-`store.create_draft` reports per-field codes instead of one message: `title_required`, `title_too_long`, `brief_required`, `brief_too_long` (codes are keys in `labels.field_errors`). Both fields are validated in one pass so both errors show together. Exact mechanism (exception carrying a dict, or a returned result) is Codex's choice.
-
-### Form shape (Gemini F-03)
-The form submits exactly two named controls, `title` and `brief`; the submit button has no `name`. This keeps it within `parse_qs(max_num_fields=2)` and the URL-encoded content type. If Codex adds a CSRF token, the field count and this template change together in one contract commit.
-
-### Styling (A7 / no static route)
-`page.html` carries the CSS inline, generated from `ui/static/tokens.css` + `ui/static/app.css` (`python3 ui/tools/render_preview.py --write-css`; the check fails if they drift). No `/static/` route is required. A static route remains a later, optional improvement (caching, sharing CSS with the prototype).
-
-### Accessibility notes (Gemini F-09)
-`lang="ar" dir="rtl"` on every page incl. errors; user text uses `dir="auto"` / `<bdi>`; `<button type="submit">`; visible `:focus-visible`; the validation summary has `role="alert"` and receives focus via a one-line inline script; the page title states the error; one `h1` per page.
-
-## 3. Open questions for Codex
-1. Do you accept moving the `GET /` heading into `brands.html` (new `cards` binding) rather than `page.html` rendering `<h1>$title</h1>`? The proposal keeps `h1` inside each body so the 400 page title can differ from its heading.
-2. Should `labels.ar.json` live at `ui/labels.ar.json` (flat, next to templates) after wiring? Proposed: yes.
-3. Which contract document is canonical (`docs/FRONTEND_CONTRACTS.md` vs `docs/contract.ar.md`, Gemini F-04)? Proposed: `FRONTEND_CONTRACTS.md`, with this table copied into it.
+## 3. Open follow-ups (non-blocking)
+1. Error headings, the shared error message and «البراندات» are server constants; move them to `ui/labels.json` in a later contract change so all copy lives in `ui/`.
+2. `test_workspace.py:113` asserts the server's default wording «أدخل العنوان». The staged `labels.json` keeps that wording for `*_required` so the suite passes; prefer asserting the label read from `ui/labels.json`.
+3. Unsafe characters (control characters, RLO/LRO) return a generic 400 and the user's draft is lost; a field code (e.g. `title_unsafe`) would let the brand page re-render with the input.
+4. `server.py` reads templates and labels with `read_text()` (locale encoding); `encoding="utf-8"` avoids failures on non-UTF-8 locales.
+5. A validation 400 keeps the brand name as the page title; the error is announced by the focused summary instead of the title.
 
 ## 4. Proposal lifecycle (B1–B8) — prototype only this round
 Implemented in `ui/prototype/` on synthetic data, not in server templates:
@@ -68,19 +39,21 @@ Implemented in `ui/prototype/` on synthetic data, not in server templates:
 | B1 status / version | status chip + "version N of M" | `proposal.html` gains `status` K, `status_label` S, `version` K, `proposal_id` K |
 | B2 routes | detail, submit, request changes (reason required), approve | route names Codex's choice |
 | B3 stale approval | approve carries the shown version; if a newer one exists → conflict notice, nothing approved, "view version N" | approve takes `version`; 409 + re-render when stale |
-| B4 repeated approval | second request is a no-op, no duplicate tasks | `UNIQUE(approval_id, kind)` (F-04) |
+| B4 repeated approval | second request is a no-op, no duplicate tasks | canonical: retry returns existing approval; `UNIQUE(proposal_id, version)`, `UNIQUE(approval_id, kind)`; kinds copy, design, video, voice |
 | B5 permission | view-only role sees why it can't decide | `can_decide` K per page |
 | B6 failed write | "not saved, nothing changed" + retry | re-render with failure notice |
 | B7 tasks | one per kind, todo → in_progress → done | task list route + `task.html` |
 | B8 later | business model chip, creative assets, provenance labels | later contract |
 Gemini F-04 adds: content versions must be immutable snapshots (`ProposalVersion(proposal_id, version, title, brief, …)`), distinct from change-request comments. The prototype already models them that way.
 
-## 5. Wiring plan (after agreement and PR #1 in `main`)
+## 5. Wiring plan (once PR #1 is in `main`)
 1. Merge `main` into the UI branch (no rebase).
-2. `git mv ui/templates/*.html ui/` and `ui/templates/labels.ar.json ui/labels.ar.json`, replacing PR #1's four baseline templates. All within `ui/`.
-3. Codex lands the server side of A1–A5 in a contract-first commit; Claude re-runs `render_preview.py` and the server's own tests against the moved templates.
-4. Remove `ui/templates/` staging.
+2. `git mv ui/templates/*.html ui/` and `git mv ui/templates/labels.json ui/labels.json`, replacing PR #1's four baseline templates. All within `ui/`.
+3. Re-run `render_preview.py`, `check_server_integration.py` against the merged tree, the server's own suite, and the prototype/axe checks.
+4. Remove the `ui/templates/` staging directory and point the tools at `ui/`.
+No further server change is required for A1–A7; §3 items are follow-ups.
 
 ## 6. Checks
-- `python3 ui/tools/render_preview.py OUT` — renders 9 fixture pages, asserts: binding spec == templates, inline CSS in sync, no unresolved placeholders, one h1, preserved/escaped input, only failing fields invalid, exactly two named form fields, identical 404s, no brand data or nav on 400/403/404, Arabic RTL errors, empty state, brand nav current marker, tenant-only brands, `dir="auto"` on user text.
-- `node ui/tools/check_prototype.cjs BASE_URL OUT [axe.min.js] [TEMPLATE_PREVIEW_DIR]` — prototype J1 + B3/B4 walkthrough in AR/EN, desktop/mobile, axe WCAG 2.2 AA on prototype screens and on the rendered templates.
+- `python3 ui/tools/render_preview.py OUT` — composes 10 fixture pages exactly as `server.py` @ b839f47 and asserts: templates use only contract bindings and all required ones; flat `labels.json` with the four codes; inline CSS in sync; no unresolved placeholders; one `h1`; nav items inside a list; preserved, escaped input; only failing fields invalid; exactly two form fields; identical 404s; no brand data and an empty nav on 400/403/404/503; Arabic RTL; empty state; current-brand marker; tenant-only brands; `<bdi>` isolation of user text.
+- `python3 ui/tools/check_server_integration.py SERVER_CHECKOUT OUT` — copies a server checkout to a temp dir, overlays the staged templates and labels, runs the server's own suite, then checks the live HTTP responses (status codes, staged templates used instead of fallbacks, A1–A5, identical 404s, no brand data on denial pages) and saves them for axe.
+- `node ui/tools/check_prototype.cjs BASE_URL OUT [axe.min.js] [TEMPLATE_PREVIEW_DIR]` — prototype J1 + B3/B4 walkthrough in AR/EN, desktop/mobile; axe WCAG 2.2 AA on prototype screens and on every HTML file in TEMPLATE_PREVIEW_DIR.

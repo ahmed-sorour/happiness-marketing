@@ -6,9 +6,9 @@ Per `docs/contract.ar.md`, this directory holds the templates and styling. Nothi
 ui/
   docs/            information-architecture.md · user-journeys.md · design-system.md · decisions.md · integration.md
   static/          tokens.css (design tokens) · app.css (components; imports tokens.css)
-  templates/       staged server templates (final flat names) for contract v1 + labels.ar.json
+  templates/       staged server templates (final flat names) + labels.json, per canonical contract v1
   prototype/       clickable prototype of journey J1 (AR/EN, RTL/LTR) — synthetic data only
-  tools/           render_preview.py (binding reference, contract checks, --write-css) · check_prototype.cjs (UI checks)
+  tools/           render_preview.py (contract composition + checks, --write-css) · check_server_integration.py (real server, overlaid templates) · check_prototype.cjs (UI + axe)
 ```
 
 ## Preview
@@ -31,6 +31,6 @@ node ui/tools/check_prototype.cjs http://localhost:8765 /tmp/ui-shots path/to/ax
 Needs `playwright`; the axe and template-preview arguments are optional (`npm i axe-core` anywhere and pass `node_modules/axe-core/axe.min.js`).
 
 ## Status
-- Server templates for A1–A7 (preserved input + field errors, Arabic error pages, empty state, brand navigation): staged in `ui/templates/`, bindings proposed in `docs/integration.md`, **waiting on Codex's contract commit and PR #1 reaching `main`** before wiring.
-- Prototype of J1 plus B1–B8 behaviours (incl. stale-version conflict and repeat-approval no-op): ready for product review. **All data is invented.**
+- Server templates for A1–A7 are staged in `ui/templates/`, aligned to the canonical contract on PR #1 @ b839f47 (`docs/integration.md`). They pass the server's own suite and the integration checks. **Wiring waits only on PR #1 reaching `main`.**
+- Prototype of J1 plus B1–B8 behaviours (incl. stale-version conflict and repeat-approval no-op; task kinds copy/design/video/voice): ready for product review. **All data is invented.**
 - Other modules: IA and journeys documented; UI not started.

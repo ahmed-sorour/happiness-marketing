@@ -108,11 +108,11 @@ window.HM_FIXTURES = {
     { id: 8002, task_id: 5002, format: "feed", state: "ready", headline: { ar: "موعد الإقرار يقترب — راجِع قبل أن تُقدِّم", en: "Deadline is close — review before you file" } },
     { id: 8003, task_id: 5003, format: "story", state: "pending", headline: { ar: "", en: "" } }
   ],
-  taskKinds: ["copy", "design", "video", "ads_setup"],
+  taskKinds: ["copy", "design", "video", "voice"], // canonical contract (PR #1 @ b839f47)
   taskOwners: {
     copy: { ar: "كاتب المحتوى", en: "Copywriter" },
     design: { ar: "المصمم", en: "Designer" },
     video: { ar: "منتج الفيديو", en: "Video producer" },
-    ads_setup: { ar: "مشتري الإعلانات", en: "Media buyer" }
+    voice: { ar: "معلّق الصوت", en: "Voice-over artist" }
   }
 };
