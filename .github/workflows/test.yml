@@ -18,3 +18,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest -v
+      - run: python ui/tools/render_preview.py "$RUNNER_TEMP/preview"
+      - run: python ui/tools/check_server_integration.py --direct . "$RUNNER_TEMP/http"

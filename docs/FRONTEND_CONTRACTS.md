@@ -2,7 +2,7 @@
 Codex owns HTTP, storage, tests and this contract. Claude owns ui/ in #4. Change the contract before shared behavior. Each --tenant process selects a separate database and fixed operator via workspace. Clients cannot choose identity.
 
 ## Local HTTP
-GET and POST require one Host equal to localhost:PORT or 127.0.0.1:PORT on the listening port. POST requires one Origin exactly http://HOST, Sec-Fetch-Site absent, same-origin or none, and application/x-www-form-urlencoded (parameters allowed). Policy failures return 403. GET / lists scoped brands. GET /brands/{id} displays newest drafts first. POST /brands/{id}/proposals takes 1–50000 bytes of UTF-8 with at most two fields, title and brief once each. Trimmed limits are 1–120 and 1–3000 characters respectively. Success redirects 303 to the workspace. Malformed forms return 400. Unknown and inaccessible brands share an identical 404.
+GET and POST require one Host equal to localhost:PORT or 127.0.0.1:PORT on the listening port. POST requires one Origin exactly http://HOST, Sec-Fetch-Site absent, same-origin or none, and application/x-www-form-urlencoded (parameters allowed). Policy failures return 403. GET / lists scoped brands. GET /brands/{id} displays all proposals newest first. POST /brands/{id}/proposals takes 1–50000 bytes of UTF-8 with at most two fields, title and brief once each. Trimmed limits are 1–120 and 1–3000 characters respectively. Success redirects 303 to the workspace. Malformed forms return 400. Unknown and inaccessible brands share an identical 404.
 
 ## Claude handoff A1–A7
 Flat ui/{name}.html files use string.Template. Only body, proposals, brand_nav and form_errors are trusted rendered fragments. Escape all scalar text once. brand_id is a controlled [a-z-]+ slug.
@@ -12,5 +12,46 @@ Flat ui/{name}.html files use string.Template. Only body, proposals, brand_nav a
 - ui/labels.json maps title_required, title_too_long, brief_required and brief_too_long to Arabic strings. Generic error.html receives status_code, heading and message. Forbidden controls and malformed input get a generic Arabic error without reflection.
 - Foundation provides temporary defaults for missing partials, labels and legacy form slots. Claude supplies flat templates and labels in #4. No static route required.
 
-## Proposed lifecycle only
-Submission freezes append-only ProposalVersion(proposal_id, version, title, brief, created_by, created_at), primary key (proposal_id, version). A draft enters in_review. ChangeRequest(proposal_id, version, comment, status) references that snapshot and moves the proposal to changes_requested. Resolve open comments and submit a new snapshot for review. Human Approval(id, proposal_id, version, approver, approved_at) references the exact current snapshot with UNIQUE(proposal_id, version). Return 409 for stale decisions. Atomically mark approved and insert one ProductionTask(id, approval_id, kind, owner, status) per required kind from copy, design, video, voice with UNIQUE(approval_id, kind). A retry returns the existing approval. Tasks move from todo to in_progress to done. Enforce brand and tenant scope on every reference.
+## WP3 local lifecycle
+Submission freezes append-only ProposalVersion(proposal_id, version, title, brief, created_by, created_at), primary key (proposal_id, version). A draft enters in_review. ChangeRequest(proposal_id, version, comment, requested_by, status, created_at) references that snapshot and moves the proposal to changes_requested. Resolve open comments and submit a new snapshot for review. Human Approval(id, proposal_id, version, approver, approved_at) references the exact current snapshot with UNIQUE(proposal_id, version). Return 409 for stale decisions. Atomically mark approved and insert one ProductionTask(id, approval_id, kind, owner, status) per required kind from copy, design, video, voice with UNIQUE(approval_id, kind). A retry returns the existing approval. Tasks move from todo to in_progress to done. Enforce brand and tenant scope on every reference.
+
+All writes use the existing local POST policy. Under
+`/brands/{brand}/proposals/{id}/versions/{version}/`, the version is the
+expected current revision (0 for an unsubmitted draft). The workspace's fixed
+synthetic operator records each manual action. Clients cannot supply actors.
+
+| POST action | Form fields | Success |
+| --- | --- | --- |
+| submit | none for version 0 | Freeze the saved draft as version 1 |
+| request-changes | comment (1–3000 trimmed characters) | Record an open comment against the reviewed version |
+| resubmit | title, brief (draft limits) | Resolve that version's open request and freeze the revised text as the next version |
+| approve | none | Record the human decision and four local todo tasks (copy, design, video, voice), assigned to the fixture operator |
+| tasks/{kind}/advance | status (in_progress or done) | Advance that approved version's task one step |
+
+With Accept: application/json success returns HTTP 200 JSON containing the resulting version and proposal
+status, plus approval_id for approval and its retries. A stale revision or
+invalid transition returns 409, invalid fields return 400, and an out-of-scope
+proposal returns the generic 404. A storage failure rolls back and returns 503.
+
+## C1–C8 proposal reads and browser writes
+
+GET /brands/{brand}/proposals/{id} renders the scoped proposal, latest-first snapshots and change requests, approval and ordered tasks. The brand list links to every proposal. Draft version and count start at zero. Reads of related records use one SQLite read transaction. New comments carry a UTC timestamp; records predating this field have an unknown timestamp (empty display). Browser POST success redirects 303 to detail. Explicit application/json clients keep the JSON write receipt.
+
+Flat templates proposal_page, version_item, change_request_item, task_item, notice and actions_{submit,review,resubmit} override backend defaults. All scalar bindings are HTML-escaped once. proposal.html receives title, brief, brand_id, proposal_id, status, status_label, version and detail_url. Detail receives these plus version_count, approval_id, approved_version, approver, approved_at and rendered fragments versions, change_requests, tasks, actions, notice. Items receive their snapshot or request fields. Task items receive kind, kind_label, owner, task_status, task_status_label, next_status and rendered advance_form. Action templates receive action_base (current version URL), version, comment_value, title_value, brief_value and corresponding *_error messages. Action button labels submit_label, approve_label, request_changes_label and resubmit_label identify the retry after a failed action. Notice receives conflict, current_version, message and retained input fragment retained. Read status.*, task_status.*, kind.*, conflict.*, failure and comment_* from ui/labels.json over Arabic defaults.
+
+Scoped field errors return 400 with field codes and retained safe input. Stale and invalid actions return 409 with stale_version or invalid_transition and current version/status. A failed write returns 503 with a failure notice when scoped data can be read after rollback. HTML errors render detail with current actions; input for a superseded action remains available read-only. Explicit JSON clients receive version, status, conflict, field_errors, notice and values for these scoped errors. Unknown or inaccessible resources share the generic 404. Malformed or unsafe input uses the generic 400 without reflection. Workspace read failures use generic 503.
+
+### Frontend wiring agreement for M1–M7 and C9
+
+| Item | Backend bindings for Claude's flat templates |
+| --- | --- |
+| M1 | Each action form receives comment_invalid, title_invalid and brief_invalid as the literal strings true or false. Bind the relevant value to aria-invalid and connect aria-describedby to the matching field error. |
+| M2 | task_item keeps advance_form. The optional task_advance.html renders its contents. Both receive advance_url, next_status, next_status_label (destination state), kind_label and advance_label (localized action including kind). Terminal tasks get empty advance bindings and form. Use advance_label as the button name. Override advance.in_progress, advance.done and advance.retry with captions containing {kind}. |
+| M3 | Retained comment/title/brief textareas are read-only, use dir="auto" and take their accessible name from field.comment, field.title or field.brief. Machine task status is omitted from retained prose. |
+| M4 | Successful and scoped error detail pages receive the same tenant-scoped brand switcher as the brand page, marking the proposal's brand current. Generic error pages keep empty navigation. |
+| M5 | change_request_item receives status_label from cr_status.open or cr_status.resolved in addition to the stored status token. |
+| M6 | created_at and approved_at render as UTC YYYY-MM-DDTHH:MM:SSZ. Unknown legacy timestamps render empty. Localized date and digit presentation awaits D-004. |
+| M7 | Override action.submit, action.approve (with {version}), action.request-changes and action.resubmit in ui/labels.json. Existing retry copy still applies to failed proposal decisions. |
+| C9 | version_item.created_by_label, change_request_item.requested_by_label, proposal_page.approver_label and task_item.owner_label are escaped display names from actor.<fixture-id>. Existing actor bindings keep the stored identifier. An absent approval has an empty approver_label. |
+
+Claude owns the final flat templates and wording in ui/. The backend supplies Arabic defaults until wiring. Actor display labels are presentation-only. Persisted actors, timestamps and decision semantics are unchanged.
