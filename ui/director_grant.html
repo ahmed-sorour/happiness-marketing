@@ -1,24 +1,22 @@
-<div class="page director" data-view="grant">
-$synthetic
-<nav class="breadcrumb" aria-label="$l_crumbs"><a href="$proposal_url"><bdi>$proposal_title</bdi></a> / <a href="$plan_url">$l_plan_title</a> / <span aria-current="page">$l_grant_title</span></nav>
-<header class="page-header"><h1 tabindex="-1">$l_grant_title <span class="num">#$grant_id</span></h1><p class="lead">$l_grant_lead</p></header>
-$notice
-<section class="card section" aria-labelledby="grant-h" data-grant-state="$grant_state">
-<div class="row row-between"><h2 id="grant-h" class="card-title">$l_grant_id <span class="num">#$grant_id</span></h2><span class="chip" data-state="$grant_state">$grant_state_label</span></div>
-$grant_alert
+<div class="page director" data-view="grant" data-grant-state="$grant_state">
+<aside class="data-banner synthetic-banner" role="note" aria-label="$l_synthetic_label"><strong>$l_synthetic_title</strong> · $l_synthetic_text</aside>
+<nav class="breadcrumb" aria-label="$l_crumbs"><bdi>$proposal_title</bdi> / <span aria-current="page">$l_grant_title <span class="num">#$grant_id</span></span></nav>
+<header class="page-header"><h2 class="view-title" id="view-title" tabindex="-1">$l_grant_title <span class="num">#$grant_id</span></h2><p class="lead">$l_grant_lead</p></header>
+<section class="card stack-sm" aria-labelledby="grant-h">
+<div class="row row-between"><h2 id="grant-h" class="card-title">$l_grant_status</h2><span class="chip" data-state="$grant_state">$grant_state_label</span></div>
+<p class="alert if-revoked" data-tone="warning">$l_grant_revoked_note</p><p class="alert if-expired" data-tone="warning">$l_grant_expired_note</p>
 <dl class="kv">
 <dt>$l_plan_proposal</dt><dd><bdi>$proposal_title</bdi></dd>
 <dt>$l_plan_approval</dt><dd class="num">#$approval_id</dd>
 <dt>$l_plan_version</dt><dd class="num">$approved_version</dd>
 <dt>$l_grant_by</dt><dd><bdi>$actor_label</bdi></dd>
 <dt>$l_grant_issued</dt><dd><time dir="ltr" datetime="$issued_at">$issued_at</time></dd>
-<dt>$l_grant_expires</dt><dd><time dir="ltr" datetime="$expires_at">$expires_at</time><span class="cell-sub">$expires_hint</span></dd>
+<dt>$l_grant_expires</dt><dd><time dir="ltr" datetime="$expires_at">$expires_at</time></dd>
 <dt>$l_plan_ceiling</dt><dd><span class="num">$ceiling_tokens</span> $l_unit_tokens</dd>
 <dt>$l_grant_limit</dt><dd class="num">$attempt_limit</dd>
-<dt>$l_plan_digest</dt><dd><code class="ref" dir="ltr" title="$digest">$digest_short</code></dd>
-<dt>$l_grant_run</dt><dd>$run_link</dd>
+<dt>$l_plan_digest</dt><dd><code class="ref" dir="ltr">$digest</code></dd>
+<dt>$l_grant_run</dt><dd class="run-link">$run_link</dd>
 </dl>
-<div class="actions-row section">$start_form$revoke_form</div>
-<p class="small muted">$l_auth_single</p>
+<div class="actions-row">$start_form$revoke_form</div>
 </section>
 </div>

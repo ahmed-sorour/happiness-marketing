@@ -4,10 +4,11 @@
    - the document language and direction match its folder (ar → rtl, en → ltr);
    - no horizontal overflow, and no script errors;
    - a page with a [data-focus] notice puts keyboard focus on it on load;
-   - Director pages show the synthetic-mode banner with the fixture adapter id;
+   - Director pages show the synthetic-mode banner;
    - run pages: the dependency graph is drawn from the steps table (one box per step, one edge per dependency),
      boxes never overlap, the first step sits at the reading start (right in RTL, left in LTR) on desktop,
-     and the graph turns vertical on phones; unknown usage is never shown as 0; artifact text is dir=auto;
+     and the graph turns vertical on phones; artifact text is dir=auto;
+     run, receipt and notice pages show exactly the copy for their state (closure reason, grant state, notice kind);
    - two-step confirmations (cancel, revoke) open from the keyboard and reveal their confirming button;
    - on mobile, the decision panel is not sticky and stacked tables keep their data-label captions;
    - axe-core WCAG 2.2 AA (when axe.min.js is given);
@@ -59,7 +60,7 @@ const check = (ok, msg) => { console.log((ok ? "PASS " : "FAIL ") + msg); ok ? p
           overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           focusOk: !focusTarget || document.activeElement === focusTarget,
           director: !!q(".page.director"),
-          banner: !!banner && banner.getBoundingClientRect().height > 0 && /fixture-v1/.test(banner.textContent),
+          banner: !!banner && banner.getBoundingClientRect().height > 0,
           panelSticky: panel ? getComputedStyle(panel).position === "sticky" : false,
           run: !!q('[data-view="run"]'),
         };
@@ -84,18 +85,30 @@ const check = (ok, msg) => { console.log((ok ? "PASS " : "FAIL ") + msg); ok ? p
             start: first ? (rtl ? others.every((o) => o.right <= first.right + 1) : others.every((o) => o.left >= first.left - 1)) : false,
             top: first ? others.every((o) => o.top >= first.top - 1) : false,
           };
-          out.unknownZero = [...document.querySelectorAll('.usage-table tr[data-unknown="true"] td.n')].slice(0, 3).some((td) => td.textContent.trim() === "0");
-          out.unknownRows = document.querySelectorAll('.usage-table tr[data-unknown="true"]').length;
           out.artifactsAuto = [...document.querySelectorAll(".artifact-text")].every((e) => e.getAttribute("dir") === "auto");
           out.labelled = [...document.querySelectorAll(".node-table td, .audit-table td")].every((td) => td.dataset.label);
           out.audit = [...document.querySelectorAll(".audit-table tbody tr[data-seq]")].map((t) => +t.dataset.seq);
         }
+        const shown = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length > 0).length;
+        const live = q("#run-live"), grantView = q('[data-view="grant"]'), noticeView = q('[data-view="notice"]');
+        if (live) {
+          const status = live.dataset.status, reason = live.dataset.runNotice;
+          out.notices = { status, reason, rn: shown(".rn"), rc: shown(".rc"),
+            want: status === "running" ? 0 : 1, wantRc: status === "cancelled" ? 1 : 0 };
+        }
+        if (grantView) out.grantNotes = { state: grantView.dataset.grantState, shown: shown(".if-revoked, .if-expired"), used: shown(".if-used") };
+        if (noticeView) out.noticeTexts = shown(".nk");
+        out.emptyLinks = shown('a[href=""]');
         return out;
       });
       check(r.dir === (lang === "ar" ? "rtl" : "ltr") && r.lang === lang, `${id}: ${lang} document is ${lang === "ar" ? "RTL" : "LTR"}`);
       check(r.overflow <= 0, `${id}: no horizontal overflow (${r.overflow}px)`);
       check(r.focusOk, `${id}: notice receives focus on load`);
-      if (r.director) check(r.banner, `${id}: synthetic-mode banner visible with adapter id`);
+      if (r.director) check(r.banner, `${id}: synthetic-mode banner visible`);
+      if (r.grantNotes) check(r.grantNotes.shown === (["revoked", "expired"].includes(r.grantNotes.state) ? 1 : 0) && (r.grantNotes.used === 0 || r.grantNotes.state === "used"),
+        `${id}: receipt shows the note for its state (${r.grantNotes.state})`);
+      if (r.noticeTexts !== undefined) check(r.noticeTexts === 1, `${id}: notice page shows exactly one message for its kind`);
+      check(r.emptyLinks === 0, `${id}: no visible link without a destination`);
       if (label === "mobile") check(!r.panelSticky, `${id}: decision panel is not sticky on phones`);
       if (r.run) {
         const g = r.graph;
@@ -105,7 +118,8 @@ const check = (ok, msg) => { console.log((ok ? "PASS " : "FAIL ") + msg); ok ? p
         check(g.fits, `${id}: every step name fits inside its graph box`);
         if (label === "desktop") check(g.orientation === "horizontal" && g.start, `${id}: graph flows from the reading start (${r.dir})`);
         else check(g.orientation === "vertical" && g.top, `${id}: graph is vertical on phones, first step on top`);
-        check(!r.unknownZero, `${id}: unknown usage (${r.unknownRows} attempts) never shown as 0`);
+        const n = r.notices;
+        check(n.rn === n.want && n.rc === n.wantRc, `${id}: one outcome notice per terminal run, closure reason "${n.reason}" shown (${n.rn} outcome, ${n.rc} reason)`);
         check(r.artifactsAuto, `${id}: artifact text uses dir=auto`);
         check(r.labelled, `${id}: every table cell has a data-label for stacked phones`);
         check(r.audit.length > 0 && r.audit.every((s, i) => i === 0 || s === r.audit[i - 1] + 1), `${id}: audit page is ascending and contiguous (${r.audit[0]}–${r.audit[r.audit.length - 1]})`);

@@ -499,3 +499,34 @@ pre.raw { background: var(--ink-900); color: #f1f2f6; padding: var(--space-3) va
   .node-table td:has(.cell-sub) { flex-wrap: wrap; }
   .audit-table td.audit-what { font-weight: 600; }
 }
+/* Director overlay on #12's models: copy chosen by data-* state, empty optional parts hidden. */
+.director a[href=""], .execution-item a[href=""] { display: none; }
+.chip:empty { display: none; }
+.cell-sub.blocked:has(bdi:empty), .cell-sub.when:has(time:empty) { display: none; }
+.node-table td:empty::after, .director dd:empty::after, .ev-node:empty::after { content: "—"; color: var(--ink-600); }
+.ev-gen[data-generation=""] { display: none; }
+.art-link { font-weight: 400; margin-inline-start: var(--space-1); }
+[data-view="plan"] .node-table :is(th, td):nth-child(n+4):nth-child(-n+6) { display: none; }
+.if-revoked, .if-expired, .if-used { display: none; }
+[data-grant-state="revoked"] .if-revoked, [data-grant-state="expired"] .if-expired, [data-grant-state="used"] .if-used { display: block; }
+.auth-done, .auth-blocked { display: none; }
+.decision-panel:has(> a) .auth-done { display: block; }
+.decision-panel:not(:has(form)):not(:has(> a)) .auth-blocked { display: block; }
+.decision-panel > a { display: inline-flex; margin-block: var(--space-2); }
+.nk { display: none; }
+[data-notice="stale"] .nk-stale, [data-notice="key_conflict"] .nk-key_conflict, [data-notice="closed"] .nk-closed,
+[data-notice="denied"] .nk-denied, [data-notice="unavailable"] .nk-unavailable { display: block; }
+.alert.notice { background: var(--warning-subtle); border-color: #f0d58a; color: var(--warning); }
+[data-notice="unavailable"] .alert.notice { background: var(--danger-subtle); border-color: #f1b8b2; color: var(--danger); }
+.rn, .rn-closed .rc { display: none; }
+[data-status="failed"] .rn-failed, [data-status="succeeded"] .rn-succeeded, [data-status="cancelled"] .rn-closed { display: block; }
+[data-run-notice="cancelled"] .rc-cancelled, [data-run-notice="revoked"] .rc-revoked, [data-run-notice="expired"] .rc-expired,
+[data-run-notice="approval_changed"] .rc-approval_changed, [data-run-notice="plan_changed"] .rc-plan_changed { display: inline; }
+progress { inline-size: 100%; block-size: 8px; accent-color: var(--accent); }
+progress[data-state="failed"] { accent-color: var(--danger); }
+progress[data-state="succeeded"] { accent-color: var(--success); }
+progress[data-state="cancelled"] { accent-color: var(--warning); }
+.artifact-list[data-empty]:empty::before { content: attr(data-empty); color: var(--ink-600); font-size: var(--text-sm); }
+.audit-end { display: none; margin: 0; }
+#audit-next[href=""] + .audit-end { display: block; }
+.execution-item { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; padding-block: var(--space-2); border-block-end: 1px solid var(--ink-200); margin: 0; }

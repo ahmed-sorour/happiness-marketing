@@ -1,49 +1,51 @@
 <div class="page director" data-view="run">
-$synthetic
-<nav class="breadcrumb" aria-label="$l_crumbs"><a href="$proposal_url"><bdi>$proposal_title</bdi></a> / <a href="$plan_url">$l_plan_title</a> / <a href="$grant_url">$l_grant_title <span class="num">#$grant_id</span></a> / <span aria-current="page">$l_run_title <span class="num">#$run_id</span></span></nav>
-<header class="page-header"><h1 tabindex="-1">$l_run_title <span class="num">#$run_id</span></h1><p class="lead">$l_run_live_note</p></header>
-$notice
+<aside class="data-banner synthetic-banner" role="note" aria-label="$l_synthetic_label"><strong>$l_synthetic_title</strong> · $l_synthetic_text</aside>
+<nav class="breadcrumb" aria-label="$l_crumbs"><a href="../proposals/$proposal_id">$l_plan_proposal <span class="num">#$proposal_id</span></a> / <a href="../proposals/$proposal_id/execution-plan">$l_plan_title</a> / <a href="$grant_url">$l_grant_title <span class="num">#$grant_id</span></a> / <span aria-current="page">$l_run_title <span class="num">#$run_id</span></span></nav>
+<header class="page-header"><h2 class="view-title" id="view-title" tabindex="-1">$l_run_title <span class="num">#$run_id</span></h2><p class="lead">$l_run_live_note</p></header>
 <nav class="section-nav" aria-label="$l_run_sections"><a href="#steps">$l_plan_steps</a><a href="#graph">$l_graph_title</a><a href="#artifacts">$l_art_title</a><a href="#usage">$l_usage_title</a><a href="#audit">$l_audit_title</a></nav>
 <p class="visually-hidden" role="status" id="run-announce"></p>
-<div id="run-live" data-status="$status" data-status-label="$status_label" data-refresh-after="$refresh_after">
+<div id="run-live" data-status="$status" data-status-label="$status_label" data-refresh-after="$refresh_after" data-run-notice="$run_notice">
 <section class="card stack-sm" aria-labelledby="run-h">
 <div class="row row-between"><h2 id="run-h" class="card-title">$l_run_status</h2><span class="chip" data-state="$status">$status_label</span></div>
-<div class="progress-line"><div class="meter" data-state="$status" aria-hidden="true"><span style="width:$progress_percent%"></span></div><span class="small">$progress_text</span></div>
+<div class="progress-line"><progress id="run-progress" max="$progress_total" value="$progress_done" data-state="$status" aria-label="$l_run_progress"></progress><span class="small"><span class="num">$progress_done</span> / <span class="num">$progress_total</span> $l_run_progress_unit</span></div>
 <dl class="kv">
 <dt>$l_run_started</dt><dd><time dir="ltr" datetime="$created_at">$created_at</time></dd>
 <dt>$l_run_finished</dt><dd><time dir="ltr" datetime="$finished_at">$finished_at</time></dd>
 <dt>$l_run_wake</dt><dd><time dir="ltr" datetime="$next_wake">$next_wake</time></dd>
 <dt>$l_run_grant</dt><dd><a href="$grant_url" class="num">#$grant_id</a></dd>
 </dl>
-<div class="actions-row"><a class="btn btn-sm btn-ghost" href="$run_url">$l_run_refresh</a>$cancel_form</div>
+<div class="actions-row"><a class="btn btn-sm btn-ghost" href="$run_id">$l_run_refresh</a>$cancel_form</div>
 </section>
-<div class="section">$run_notice</div>
+<div class="section run-notices">
+<div class="alert rn rn-failed" data-tone="danger"><div><p><strong>$l_run_failed</strong></p><p>$l_run_rerun <a href="$rerun_url">$l_run_rerun_go</a></p></div></div>
+<div class="alert rn rn-succeeded" data-tone="success"><div><p><strong>$l_run_succeeded</strong></p><p><a href="$rerun_url">$l_run_rerun_go</a></p></div></div>
+<div class="alert rn rn-closed" data-tone="warning"><div><p><strong class="rc rc-cancelled">$l_run_closed_cancelled</strong><strong class="rc rc-revoked">$l_run_closed_revoked</strong><strong class="rc rc-expired">$l_run_closed_expired</strong><strong class="rc rc-approval_changed">$l_run_closed_approval_changed</strong><strong class="rc rc-plan_changed">$l_run_closed_plan_changed</strong></p><p>$l_run_closed_after <a href="$rerun_url">$l_run_rerun_go</a></p></div></div>
+</div>
 <section class="section" id="steps" aria-labelledby="steps-h"><h2 id="steps-h">$l_plan_steps</h2>
 <div class="table-wrap" role="region" aria-labelledby="steps-h" tabindex="0"><table class="table node-table" id="steps-table"><thead><tr><th scope="col">$l_col_step</th><th scope="col">$l_col_agent</th><th scope="col">$l_col_needs</th><th scope="col">$l_col_status</th><th scope="col">$l_col_attempt</th><th scope="col">$l_col_last</th><th scope="col">$l_col_task</th></tr></thead><tbody>$node_rows</tbody></table></div>
 </section>
 <section class="section" id="graph" aria-labelledby="graph-h"><h2 id="graph-h">$l_graph_title</h2><p class="small muted">$l_graph_lead</p>
 <div class="graph-wrap" data-graph data-label="$l_graph_img"></div>
 </section>
-<section class="section" id="artifacts" aria-labelledby="art-h"><h2 id="art-h">$l_art_title</h2><p class="small muted">$l_art_lead</p><div class="stack">$artifacts</div></section>
+<section class="section" id="artifacts" aria-labelledby="art-h"><h2 id="art-h">$l_art_title</h2><p class="small muted">$l_art_lead</p><div class="stack artifact-list" data-empty="$l_art_none">$artifact_rows</div></section>
 <section class="section" id="usage" aria-labelledby="usage-h"><h2 id="usage-h">$l_usage_title</h2><p class="small muted">$l_usage_lead</p>
 <div class="metric-cards">
-<div class="card metric" data-prov="estimate" data-partial="$estimate_partial"><span class="prov" data-prov="estimate">$l_prov_estimate</span><span class="small">$estimate_label</span><span class="metric-value num" dir="ltr">$estimated_usd</span><span class="small muted"><span class="num">$estimated_microusd</span> $l_unit_micro</span>$partial_note</div>
+<div class="card metric" data-prov="estimate"><span class="prov" data-prov="estimate">$l_prov_estimate</span><span class="small">$estimate_label</span><span class="metric-value num" dir="ltr">$$$estimated_usd</span><span class="small muted"><span class="num">$estimated_microusd</span> $l_unit_micro</span></div>
 <div class="card metric metric-actual"><span class="prov" data-prov="actual">$l_prov_actual</span><span class="small">$l_cost_actual</span><span class="metric-value num" dir="ltr">$actual_usd</span></div>
-<div class="card metric"><span class="small">$l_usage_ceiling</span><span class="metric-value num">$ceiling_percent</span><div class="meter" aria-hidden="true"><span style="width:$ceiling_bar%"></span></div><span class="small muted num">$ceiling_text</span>
+<div class="card metric"><span class="small">$l_usage_ceiling</span><span class="metric-value num" dir="ltr">$ceiling_percent%</span><div class="meter" aria-hidden="true"><span style="width:$ceiling_percent%"></span></div><span class="small muted"><span class="num">$used_tokens</span> / <span class="num">$ceiling_tokens</span> $l_unit_tokens</span>
 <dl class="kv small"><dt>$l_usage_settled</dt><dd class="num">$settled_tokens</dd><dt>$l_usage_reserved</dt><dd class="num">$reserved_tokens</dd><dt>$l_usage_unknown_n</dt><dd class="num">$unknown_attempts</dd></dl></div>
 </div>
 <h3 id="attempts-h">$l_usage_attempts</h3>
-<div class="table-wrap" role="region" aria-labelledby="attempts-h" tabindex="0"><table class="table usage-table"><thead><tr><th scope="col">$l_col_step</th><th scope="col">$l_col_attempt</th><th scope="col">$l_usage_col_result</th><th scope="col" class="n">$l_usage_col_in</th><th scope="col" class="n">$l_usage_col_out</th><th scope="col" class="n">$l_usage_col_charged</th><th scope="col" class="n">$l_usage_col_estimate</th></tr></thead>
-<tbody>$usage_rows</tbody>
-<tfoot><tr><th scope="row" colspan="5">$l_usage_total</th><td class="n num">$used_tokens</td><td class="n num"><span class="num">$estimated_microusd</span> $l_unit_micro</td></tr></tfoot></table></div>
-$unknown_note
-<details class="card section"><summary>$l_usage_formula</summary><p class="small">$formula_text</p></details>
+<div class="table-wrap" role="region" aria-labelledby="attempts-h" tabindex="0"><table class="table usage-table"><thead><tr><th scope="col">$l_col_step</th><th scope="col">$l_col_attempt</th><th scope="col" class="n">$l_usage_col_in</th><th scope="col" class="n">$l_usage_col_out</th></tr></thead>
+<tbody>$usage_rows</tbody></table></div>
+<p class="small muted">$l_usage_unknown_note</p>
+<details class="card section"><summary>$l_usage_formula</summary><p class="small">$l_usage_formula_body <code class="ref" dir="ltr">$tariff</code></p></details>
 </section>
 </div>
 <section class="section" id="audit" aria-labelledby="audit-h"><h2 id="audit-h">$l_audit_title</h2><p class="small muted">$l_audit_lead</p>
-<p class="small muted num" id="audit-range" tabindex="-1">$audit_range</p>
+<p class="small muted" id="audit-range" tabindex="-1">$l_audit_range <span class="num" dir="ltr">$audit_range</span></p>
 <div class="table-wrap" role="region" aria-labelledby="audit-h" tabindex="0"><table class="table audit-table"><thead><tr><th scope="col">$l_audit_col_seq</th><th scope="col">$l_audit_col_at</th><th scope="col">$l_audit_col_actor</th><th scope="col">$l_audit_col_what</th><th scope="col">$l_audit_col_step</th></tr></thead><tbody>$audit_rows</tbody></table></div>
-<nav class="pager section" aria-label="$l_audit_pages">$audit_start$audit_prev$audit_next</nav>
+<nav class="pager section" aria-label="$l_audit_pages"><a class="btn btn-sm" id="audit-start" href="$audit_start_url">$l_audit_start</a><a class="btn btn-sm" id="audit-prev" href="$audit_prev_url">$l_audit_prev</a><a class="btn btn-sm" id="audit-next" href="$audit_next_url">$l_audit_next</a><p class="small muted audit-end">$l_audit_caught_up</p></nav>
 </section>
 <script>
 (function () {
@@ -57,7 +59,7 @@ $unknown_note
     rows.forEach(function (r) {
       var key = r.getAttribute("data-node"), chip = r.querySelector("td .chip");
       nodes[key] = { key: key, needs: (r.getAttribute("data-needs") || "").split(" ").filter(Boolean), state: r.getAttribute("data-state"),
-        name: r.querySelector("th").textContent.trim(), stateLabel: chip ? chip.textContent.trim() : "" };
+        name: r.querySelector("th .node-name").textContent.trim(), stateLabel: chip ? chip.textContent.trim() : "" };
       order.push(key);
     });
     function depth(k) { var n = nodes[k]; if (n.depth == null) n.depth = n.needs.length ? 1 + Math.max.apply(null, n.needs.map(depth)) : 0; return n.depth; }
@@ -124,10 +126,11 @@ $unknown_note
         var changed = next.getAttribute("data-status") !== live.getAttribute("data-status");
         live.replaceWith(document.importNode(next, true)); drawGraph();
         if (changed) document.getElementById("run-announce").textContent = next.getAttribute("data-status-label");
-        schedule(parseInt(next.getAttribute("data-refresh-after"), 10) || 0);
+        schedule(after(next));
       }, function () { schedule(15); });
   }
-  if (window.fetch && window.DOMParser) schedule(parseInt(document.getElementById("run-live").getAttribute("data-refresh-after"), 10) || 0);
+  function after(node) { var v = node.getAttribute("data-refresh-after"); return v === "" ? 0 : Math.max(parseInt(v, 10) || 0, 2); }
+  if (window.fetch && window.DOMParser) schedule(after(document.getElementById("run-live")));
 })();
 </script>
 </div>

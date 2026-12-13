@@ -59,11 +59,15 @@ node ui/tools/check_wp5_pages.cjs /tmp/ui-wp5 /tmp/ui-wp5-shots path/to/axe.min.
 ```bash
 node ui/tools/check_pages.cjs /tmp/ui-wp5/ar /tmp/ui-wp5-ar-shots path/to/axe.min.js
 ```
+Run the same templates on the served WP5 application (a checkout of Draft #12; `--label-fields` stands in for the label binding requested there):
+```bash
+python3 ui/tools/check_wp5_server.py PATH/TO/pr12-checkout /tmp/ui-wp5-served --ui ui --label-fields
+```
 Needs `playwright`; the axe and template-preview arguments are optional (`npm i axe-core` anywhere and pass `node_modules/axe-core/axe.min.js`).
 
 ## Status
 - Server templates for A1–A7 are **live** in `ui/` (PR #1 merged to `main` as `4fc9326`). `server.py` takes none of its compatibility fallbacks; the server's own suite and the integration and parity checks pass (`docs/integration.md`).
 - Prototype of J1 plus B1–B8 behaviours (incl. stale-version conflict and repeat-approval no-op; task kinds copy/design/video/voice): ready for product review. **All data is invented.**
 - WP3 lifecycle screens (proposal page, change requests, approval, production tasks, 409 / 400 / 503 states): **wired** in `ui/{name}.html` and `ui/labels.json` on the C1–C8 contract and the M1–M7/C9 wiring agreement (PR #5, merged to `main` @ `8f1c582`); verified directly on the integrated server (`docs/wp3-wiring.md` §0). The brand page lists every proposal with its status and a detail link (C2).
-- WP5 Director templates (`ui/director_*.html`, `ui/execution_item.html`, Arabic and English labels): **prepared, not wired**. They render from the merged WP4 service via the reference presenter `ui/tools/director_view.py`; bindings and coordination items in `docs/wp5-templates.md`. Synthetic mode is always shown.
+- WP5 Director templates (`ui/director_*.html`, `ui/execution_item.html`, Arabic and English labels): **prepared as an overlay on Draft #12's named slots, not wired**. Validated on #12's served-state matrix with the one requested label binding; bindings and requests in `docs/wp5-templates.md`. Synthetic mode is always shown.
 - Other modules: IA and journeys documented; UI not started.
