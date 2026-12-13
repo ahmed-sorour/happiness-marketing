@@ -1,0 +1,11 @@
+<form method="post" action="$authorize_url" class="stack-sm auth-form" novalidate>
+<input type="hidden" name="request_key" value="$request_key"><input type="hidden" name="version" value="$approved_version"><input type="hidden" name="approval" value="$approval_id"><input type="hidden" name="ceiling" value="$ceiling"><input type="hidden" name="digest" value="$digest">
+<p><strong>$l_auth_allows</strong></p>
+<ul class="checklist"><li>$l_auth_a1</li><li>$l_auth_a2</li><li>$allow_limits</li></ul>
+<p><strong>$l_auth_denies</strong></p>
+<ul class="checklist no"><li>$l_auth_d1</li><li>$l_auth_d2</li><li>$l_auth_d3</li></ul>
+<label class="check"><input type="checkbox" name="confirm" value="yes" id="auth-confirm" aria-invalid="$confirm_invalid" aria-describedby="auth-error">$l_auth_confirm</label>
+<p class="field-error" id="auth-error">$confirm_error</p>
+<button type="submit" class="btn btn-primary btn-block">$l_auth_submit</button>
+<p class="small muted">$l_auth_single</p>
+</form>

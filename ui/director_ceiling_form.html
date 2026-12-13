@@ -1,0 +1,7 @@
+<form method="get" action="$plan_url" class="field ceiling-form" novalidate>
+<input type="hidden" name="version" value="$approved_version"><input type="hidden" name="approval" value="$approval_id">
+<label for="ceiling">$l_plan_ceiling</label>
+<p class="small muted" id="ceiling-hint">$l_ceiling_hint</p>
+<div class="row"><input id="ceiling" name="ceiling" class="num" dir="ltr" inputmode="numeric" autocomplete="off" value="$ceiling_value" aria-invalid="$ceiling_invalid" aria-describedby="ceiling-hint ceiling-error"><button type="submit" class="btn">$l_ceiling_apply</button></div>
+<p class="field-error" id="ceiling-error">$ceiling_error</p>
+</form>

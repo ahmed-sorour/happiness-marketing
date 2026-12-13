@@ -196,7 +196,8 @@ def main(out: Path) -> int:
         ids = set(Template((WP3 / name).read_text(encoding="utf-8")).get_identifiers())
         check(ids <= set(CONTRACT[name]), f"{name} uses only canonical bindings (extra {sorted(ids - set(CONTRACT[name]))})")
         check(REQUIRED[name] <= ids, f"{name} uses the bindings the design needs (missing {sorted(REQUIRED[name] - ids)})")
-    check(set(UI_LABELS) == LABEL_KEYS, f"ui/labels.json overrides every backend label + the field codes (diff {sorted(set(UI_LABELS) ^ LABEL_KEYS)})")
+    wp3_keys = {k for k in UI_LABELS if not k.startswith("director.") and k != "actor.local-worker"}  # WP5 Director labels: checked by render_wp5.py
+    check(wp3_keys == LABEL_KEYS, f"ui/labels.json overrides every backend label + the field codes (diff {sorted(wp3_keys ^ LABEL_KEYS)})")
     check(all(LABELS[k] == v for k, v in UI_LABELS.items()), "server.LABELS serves ui/labels.json over the backend defaults")
     check(live.page_css_block((UI / "page.html").read_text(encoding="utf-8")) == live.inline_css(), "live page.html inline CSS in sync")
 

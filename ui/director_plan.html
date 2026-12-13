@@ -1,0 +1,27 @@
+<div class="page director" data-view="plan">
+$synthetic
+<nav class="breadcrumb" aria-label="$l_crumbs"><a href="$proposal_url"><bdi>$proposal_title</bdi></a> / <span aria-current="page">$l_plan_title</span></nav>
+<header class="page-header"><h1 tabindex="-1">$l_plan_title</h1><p class="lead">$l_plan_lead</p></header>
+$notice
+<div class="review">
+<div class="review-content stack-lg">
+<section class="card" aria-labelledby="scope-h"><h2 id="scope-h">$l_plan_scope</h2>
+<dl class="kv">
+<dt>$l_plan_proposal</dt><dd><bdi>$proposal_title</bdi></dd>
+<dt>$l_plan_version</dt><dd class="num">$approved_version</dd>
+<dt>$l_plan_approval</dt><dd class="num">#$approval_id</dd>
+<dt>$l_plan_digest</dt><dd><code class="ref" dir="ltr" title="$digest">$digest_short</code></dd>
+<dt>$l_plan_lifetime</dt><dd><span class="num">$lifetime_minutes</span> $l_plan_lifetime_unit</dd>
+<dt>$l_plan_attempts</dt><dd class="num">$attempt_limit</dd>
+<dt>$l_plan_lease</dt><dd><span class="num">$lease_seconds</span> $l_unit_seconds</dd>
+<dt>$l_plan_ceiling</dt><dd><span class="num">$ceiling_tokens</span> $l_unit_tokens</dd>
+<dt>$l_plan_versions</dt><dd><code class="ref" dir="ltr">$versions</code></dd>
+</dl>
+$ceiling_form
+</section>
+<section class="card" aria-labelledby="steps-h"><h2 id="steps-h">$l_plan_steps</h2><ol class="steps">$plan_steps</ol></section>
+$cost
+</div>
+<aside class="card decision-panel" aria-labelledby="auth-h"><h2 id="auth-h" class="panel-title">$l_auth_title</h2>$authorize_panel</aside>
+</div>
+</div>
