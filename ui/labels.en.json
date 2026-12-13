@@ -170,6 +170,7 @@
  "director.run.failed": "The run finished with a failed step. Steps that depend on it were skipped; independent steps finished their work.",
  "director.run.failed_detail": "“{step}” failed after {n} attempts.",
  "director.run.failed_budget": "“{step}” was refused before its first attempt: over the token ceiling.",
+ "director.run.failed_after_budget": "“{step}” was refused another attempt after {n} attempts: over the token ceiling.",
  "director.run.succeeded": "The run finished.",
  "director.run.closed.cancelled": "You cancelled the run.",
  "director.run.closed.revoked": "The authorization was revoked, so the run stopped.",
