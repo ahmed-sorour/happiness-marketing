@@ -30,7 +30,7 @@ node ui/tools/check_prototype.cjs http://localhost:8765 /tmp/ui-shots path/to/ax
 ```
 Run the real server against these templates (its own suite plus HTTP checks), and compare the prototype's server pages with it byte for byte:
 ```bash
-python3 ui/tools/check_server_integration.py . /tmp/ui-server
+python3 ui/tools/check_server_integration.py --direct . /tmp/ui-server
 ```
 ```bash
 python3 server.py --db /tmp/parity.sqlite3 --port 3101

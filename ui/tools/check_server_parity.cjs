@@ -73,6 +73,30 @@ const STEPS = [
   if (a.html !== b.html) failures++;
   console.log((fallbacks.size ? "FAIL" : "PASS") + ` fallbacks taken: ${[...fallbacks].join(", ") || "none"}`);
   if (fallbacks.size) failures++;
+  // Mixed Arabic/English headings in RTL, on the real server's pages: the document is RTL, user text is
+  // isolated in <bdi>, and a Latin brand name or a mixed draft title still starts at the right edge.
+  const rtl = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  for (const [p, label] of [[rtl, "desktop"], [mobile, "mobile"]]) {
+    for (const path of ["/brands/royal-fit-hub", "/"]) {
+      await p.goto(serverBase + path);
+      const r = await p.evaluate(() => {
+        const out = { dir: document.documentElement.dir, lang: document.documentElement.lang, heads: [] };
+        for (const h of document.querySelectorAll("h1, h2, h3")) {
+          const b = h.querySelector("bdi"); if (!b || !b.textContent.trim()) continue;
+          const range = document.createRange(); range.selectNodeContents(b);
+          const t = range.getBoundingClientRect(), box = h.getBoundingClientRect();
+          out.heads.push({ tag: h.tagName, text: b.textContent.trim(), direction: getComputedStyle(h).direction,
+            gapRight: Math.round(box.right - t.right), gapLeft: Math.round(t.left - box.left), fits: t.width <= box.width + 1 });
+        }
+        return out;
+      });
+      const ok = r.dir === "rtl" && r.lang.startsWith("ar") && r.heads.length > 0 &&
+        r.heads.every((h) => h.direction === "rtl" && h.gapRight <= 2 && h.fits);
+      if (!ok) failures++;
+      console.log(`${ok ? "PASS" : "FAIL"} RTL headings ${label} ${path}: ` + r.heads.map((h) => `${h.tag} «${h.text}» gap-right ${h.gapRight}px`).join("; "));
+    }
+  }
   await browser.close();
   console.log(failures ? `${failures} FAILED` : "all identical");
   process.exit(failures ? 1 : 0);

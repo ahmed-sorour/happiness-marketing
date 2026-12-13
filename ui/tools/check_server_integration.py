@@ -5,7 +5,10 @@ overlays this branch's ui/*.html and ui/labels.json onto its ui/,
 runs the server's own test suite there, then starts server.py and checks the rendered
 pages over HTTP. Pages are saved to OUT_DIR for screenshots/axe (check_prototype.cjs).
 
-Usage: python3 ui/tools/check_server_integration.py SERVER_CHECKOUT OUT_DIR
+With --direct, nothing is copied or overlaid: the suite and server.py run in SERVER_CHECKOUT
+itself (the integrated tree), with the server's database in a temp dir.
+
+Usage: python3 ui/tools/check_server_integration.py [--direct] SERVER_CHECKOUT OUT_DIR
 """
 from __future__ import annotations
 
@@ -28,7 +31,7 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
-def main(checkout: Path, out: Path) -> int:
+def main(checkout: Path, out: Path, direct: bool = False) -> int:
     failures: list[str] = []
 
     def check(ok: bool, msg: str) -> None:
@@ -38,11 +41,20 @@ def main(checkout: Path, out: Path) -> int:
 
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
-        work = Path(tmp) / "srv"
-        shutil.copytree(checkout, work, ignore=shutil.ignore_patterns(".git", ".local", "__pycache__"))
-        for f in UI.glob("*.html"):
-            shutil.copy(f, work / "ui" / f.name)
-        shutil.copy(UI / "labels.json", work / "ui" / "labels.json")
+        if direct:
+            work = checkout.resolve()
+            print(f"direct: running in {work} (no copy, no template overlay)")
+        else:
+            work = Path(tmp) / "srv"
+            shutil.copytree(checkout, work, ignore=shutil.ignore_patterns(".git", ".local", "__pycache__"))
+            for f in UI.glob("*.html"):
+                shutil.copy(f, work / "ui" / f.name)
+            shutil.copy(UI / "labels.json", work / "ui" / "labels.json")
+        import json
+        served = json.loads((work / "ui" / "labels.json").read_text(encoding="utf-8"))
+        check(served == json.loads((UI / "labels.json").read_text(encoding="utf-8")), "server reads this branch's ui/labels.json")
+        for name in ("page", "card", "brand", "proposal", "proposals_empty", "form_errors", "error", "brand_nav_item"):
+            check((work / "ui" / f"{name}.html").read_bytes() == (UI / f"{name}.html").read_bytes(), f"server reads this branch's ui/{name}.html")
 
         tests = subprocess.run([sys.executable, "-m", "unittest"], cwd=work, capture_output=True, text=True)
         summary = [line for line in tests.stderr.splitlines() if line.startswith(("Ran ", "OK", "FAILED"))]
@@ -112,7 +124,10 @@ def main(checkout: Path, out: Path) -> int:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
+    args = sys.argv[1:]
+    direct = "--direct" in args
+    args = [a for a in args if a != "--direct"]
+    if len(args) != 2:
         print(__doc__)
         sys.exit(2)
-    sys.exit(main(Path(sys.argv[1]), Path(sys.argv[2])))
+    sys.exit(main(Path(args[0]), Path(args[1]), direct))
