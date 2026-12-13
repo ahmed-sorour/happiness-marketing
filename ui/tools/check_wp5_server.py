@@ -8,7 +8,11 @@ then runs, in that copy:
      cancelled, partial failure, expired, revoked, stale) to OUT/ar;
 and checks every served page: one h1, no leftover $slot, synthetic banner, no #12 fallback body, focus only on notices.
 
-Usage: python3 ui/tools/check_wp5_server.py REPO OUT [--ui UI_DIR]   -> exit 1 on failure
+--label-fields stands in for the one binding the overlay asks of #12 (ui/docs/wp5-templates.md §4, item 1): every
+director_* and execution_item render receives the $l_* label fields of ui/labels.json. Without it, the overlay's label
+slots are unbound and the server cannot render the pages. Nothing here edits the backend.
+
+Usage: python3 ui/tools/check_wp5_server.py REPO OUT [--ui UI_DIR] [--label-fields]   -> exit 1 on failure
 Then:  node ui/tools/check_wp5_pages.cjs OUT shots axe.min.js   and   node ui/tools/check_pages.cjs OUT/ar shots axe.min.js
 """
 from __future__ import annotations
@@ -22,6 +26,36 @@ import sys
 import tempfile
 from pathlib import Path
 
+SHIM = r'''
+import atexit, json, os, sys, unittest
+from html import escape
+import server
+_render = server.render
+_labels = {"l_" + k[9:].replace(".", "_").replace("-", "_"): escape(v)
+           for k, v in json.loads((server.UI / "labels.json").read_text(encoding="utf-8")).items() if k.startswith("director.")}
+_seen = {}
+_inject = os.environ.get("WP5_LABEL_FIELDS") == "1"
+def render(template_name, **fields):
+    if template_name.startswith("director_") or template_name == "execution_item":
+        _seen.setdefault(template_name, set(k for k in fields if not k.startswith("l_"))).update(k for k in fields if not k.startswith("l_"))
+        if _inject:
+            fields = {**_labels, **fields}
+    return _render(template_name, **fields)
+server.render = render
+if os.environ.get("WP5_SLOTS"):
+    atexit.register(lambda: open(os.environ["WP5_SLOTS"], "w").write(json.dumps({k: sorted(v) for k, v in _seen.items()})))
+sys.exit(not unittest.main(module=None, argv=["shim"] + sys.argv[1:], exit=False).result.wasSuccessful())
+'''
+
+
+def headings_ok(doc: str) -> bool:
+    """Exactly one h1 (page.html's view title), and no other heading repeats its text."""
+    text = lambda h: " ".join(re.sub(r"<[^>]+>", " ", h).split())  # noqa: E731
+    h1 = re.findall(r"<h1[^>]*>(.*?)</h1>", doc, re.S)
+    others = [text(h) for h in re.findall(r"<h[2-6][^>]*>(.*?)</h[2-6]>", doc, re.S)]
+    return len(h1) == 1 and text(h1[0]) not in others
+
+
 def main() -> int:
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if len(args) < 2:
@@ -29,6 +63,7 @@ def main() -> int:
         return 2
     repo, out = Path(args[0]).resolve(), Path(args[1]).resolve()
     ui = Path(sys.argv[sys.argv.index("--ui") + 1]).resolve() if "--ui" in sys.argv else None
+    shim = "--label-fields" in sys.argv
     failures: list[str] = []
 
     def check(ok, msg):
@@ -38,19 +73,32 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory(prefix="wp5-server-") as tmp:
         work = Path(tmp) / "repo"
-        shutil.copytree(repo, work, ignore=shutil.ignore_patterns(".git", ".local", "*.sqlite3", "*.db", "__pycache__", "node_modules"))
+        shutil.copytree(repo, work, ignore=shutil.ignore_patterns(".git", ".local", "node_modules", "*.sqlite3", "*.db", "__pycache__", "node_modules"))
         if ui:
             shutil.rmtree(work / "ui")
             shutil.copytree(ui, work / "ui", ignore=shutil.ignore_patterns("__pycache__", "node_modules"))
         check((work / "director_web.py").exists(), "checkout contains the WP5 application (director_web.py)")
         if failures:
             return 1
-        runner = [sys.executable, "-B", "-m", "unittest"]
-        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
-        suite = subprocess.run(runner + ["discover", "-q"], cwd=work, env=env,
+        (work / "wp5_label_shim.py").write_text(SHIM, encoding="utf-8")
+        # The shim records the fields the server passes to each template (slot parity); it adds labels only with --label-fields.
+        runner = [sys.executable, "-B", "wp5_label_shim.py"]
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", WP5_SLOTS=str(work / "slots.json"), WP5_LABEL_FIELDS="1" if shim else "0")
+        suite = subprocess.run(runner + ["discover"], cwd=work, env=env,
                                capture_output=True, text=True, timeout=600)
         tail = (suite.stdout + suite.stderr).strip().splitlines()[-3:]
         check(suite.returncode == 0, f"backend suite with the overlay: {' / '.join(tail)}")
+        if (work / "slots.json").exists():
+            # The slots #12 passes, recorded over its whole suite, against the table the fixtures and templates use.
+            sys.path.insert(0, str(Path(__file__).parent))
+            from render_wp5 import SERVED
+            seen = json.loads((work / "slots.json").read_text(encoding="utf-8"))
+            for name, fields in sorted(seen.items()):
+                want = SERVED.get(name + ".html")
+                check(want is not None and set(fields) == want,
+                      f"{name}: render_wp5.SERVED matches the slots #12 passes" + ("" if want is None or set(fields) == want else
+                      f" (missing {sorted(set(fields) - want)}, extra {sorted(want - set(fields))})"))
+            check(set(n + ".html" for n in seen) == set(SERVED), f"every template in SERVED is rendered by #12's suite ({sorted(set(SERVED) - set(n + '.html' for n in seen))})")
         pages = out / "ar"
         shutil.rmtree(pages, ignore_errors=True)
         env["WP5_BROWSER_PAGES"] = str(pages)
@@ -65,7 +113,7 @@ def main() -> int:
             doc = p.read_text(encoding="utf-8")
             body = re.sub(r"<style>.*?</style>|<script>.*?</script>", "", doc, flags=re.S)
             name = p.name
-            check(body.count("<h1") == 1 and body.count('class="view-title"') == 1, f"{name}: one h1 (page title) and one view title")
+            check(headings_ok(body), f"{name}: one h1 (the view title), no heading repeats it")
             check(not re.search(r"\$[a-z_]+", body), f"{name}: no unbound $slot")
             check('class="data-banner synthetic-banner"' in body, f"{name}: synthetic-mode banner from the overlay")
             check("مدير التسويق</h1>" not in body, f"{name}: overlay template used, not #12's fallback body")

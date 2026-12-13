@@ -34,7 +34,7 @@ import server  # noqa: E402  (LABELS as served; importing starts nothing)
 import store  # noqa: E402
 from director import Director, Refusal  # noqa: E402
 
-BACKEND_SHA = "955b2306"  # Draft #12 head whose bindings these templates follow
+BACKEND_SHA = "a449d45"  # Draft #12 head whose bindings these templates follow
 BRAND = "royal-fit-hub"
 T0 = 1_797_152_400  # 2026-12-13T09:00:00Z
 TITLE = 'Cedar <Launch> & "إطلاق سيدار" (حملة خيالية)'
@@ -137,6 +137,14 @@ def nav() -> str:
                    for k, n in live.BRANDS.items())
 
 
+def headings_ok(doc: str) -> bool:
+    """Exactly one h1 (page.html's view title), and no other heading repeats its text."""
+    text = lambda h: " ".join(re.sub(r"<[^>]+>", " ", h).split())  # noqa: E731
+    h1 = re.findall(r"<h1[^>]*>(.*?)</h1>", doc, re.S)
+    others = [text(h) for h in re.findall(r"<h[2-6][^>]*>(.*?)</h[2-6]>", doc, re.S)]
+    return len(h1) == 1 and text(h1[0]) not in others
+
+
 def document(lang: str, title: str, body: str, status: int = 200) -> str:
     return live.page(title, body, status, nav(), lang=lang)
 
@@ -178,7 +186,9 @@ def main(out: Path) -> int:
     presenter_keys = {k for k in d_en if k.startswith(("director.usage.", "director.button.", "director.link.", "director.notice.text.",
                                                         "director.error.", "director.art.synthetic_label", "director.list_sep",
                                                         "director.cost.actual_value", "director.page_title",
-                                                        "director.run.failed_detail", "director.run.failed_budget"))}
+                                                        "director.run.failed_detail", "director.run.failed_budget",
+                                                        "director.run.failed_after_budget", "director.plan.title", "director.grant.title",
+                                                        "director.run.title", "director.notice.title"))}
     unused = {k for k in d_en if "l_" + k[9:].replace(".", "_").replace("-", "_") not in used_l} - presenter_keys
     check(not unused, f"every template label is used by a template ({sorted(unused)[:6]})")
     check(all(re.search(r"[؀-ۿ]", ar[k]) or ar[k] in ("#", "$0", "—") for k in wp5_keys), "Arabic WP5 labels are Arabic")
@@ -305,7 +315,7 @@ def main(out: Path) -> int:
         tag = f"{n}/{lang}"
         if n != "proposal-executions":
             check('class="data-banner synthetic-banner"' in b and html.escape(P[lang].L["director.synthetic.title"]) in b, f"{tag}: synthetic-mode banner")
-            check("<h1" not in b and b.count('class="view-title"') == 1, f"{tag}: no h1 in the body (page.html's title is the h1); one view title")
+            check("<h1" not in b and "view-title" not in b, f"{tag}: the body adds no h1 and no second view title (the server's h1 is the view title)")
         if n.startswith(("plan", "grant")):
             check(esc_title in b and TITLE not in b, f"{tag}: proposal title escaped once")
         check("&amp;amp;" not in b and "&amp;lt;" not in b, f"{tag}: nothing escaped twice")
@@ -410,7 +420,9 @@ def main(out: Path) -> int:
                 b = f'<div class="page">{b}</div>'
             # The view title stands in for the page-title binding asked of #12 (it sends a fixed "مدير التسويق" today).
             title = TITLE if n == "proposal-executions" else P[lang].L[titles[n.split("-")[0]]]
-            (out / lang / f"{n}.html").write_text(document(lang, title, b, status), encoding="utf-8")
+            doc = document(lang, title, b, status)
+            check(headings_ok(doc), f"{n}/{lang}: one h1 ({title[:30]}), no heading repeats it")
+            (out / lang / f"{n}.html").write_text(doc, encoding="utf-8")
             count += 1
     print(f"\nrendered {count} WP5 pages ({len(pages)} scenarios) to {out}/{{ar,en}} with #12 @ {BACKEND_SHA[:7]} bindings")
     print(f"{passes} passed, {len(failures)} failed")

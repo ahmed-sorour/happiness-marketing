@@ -204,6 +204,7 @@
  "director.run.failed": "انتهى التشغيل وفيه خطوة فاشلة. تُخطّيت الخطوات التي تعتمد عليها، وأكملت الخطوات المستقلة عملها.",
  "director.run.failed_detail": "فشلت «{step}» بعد {n} محاولات.",
  "director.run.failed_budget": "رُفضت «{step}» قبل المحاولة الأولى لتجاوز سقف الرموز.",
+ "director.run.failed_after_budget": "رُفضت المحاولة التالية للخطوة «{step}» لتجاوز سقف الرموز بعد {n} محاولات.",
  "director.run.succeeded": "اكتمل التشغيل.",
  "director.run.closed.cancelled": "ألغيت التشغيل.",
  "director.run.closed.revoked": "سُحب التفويض فتوقف التشغيل.",

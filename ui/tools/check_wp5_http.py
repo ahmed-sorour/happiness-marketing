@@ -2,6 +2,7 @@
 
 Copies a combined checkout (Draft #12's backend with this ui/ overlay) to a temp dir and starts its
 WorkspaceServer and local Worker thread, exactly as server.py's __main__ does, through a launcher that adds:
+  - with --stand-ins only: the R1 label fields and the R2 English shell, for backend heads that lack them;
   - test controls, read from files in a control directory: pause the worker, shift the clock (expiry),
     and make the next start fail with 503 once (recovery). They change no backend file.
 
@@ -13,7 +14,10 @@ Then a live keyboard pass in Chromium: authorize, start and cancel using only th
 
 Each served page is saved to OUT/<lang>/ for check_wp5_pages.cjs and check_pages.cjs.
 
-Usage: python3 ui/tools/check_wp5_http.py COMBINED_CHECKOUT OUT [--lang ar|en|both]
+Usage: python3 ui/tools/check_wp5_http.py COMBINED_CHECKOUT OUT [--lang ar|en|both] [--stand-ins]
+
+Since #12 a449d45 the server binds the labels and serves the locale itself (WorkspaceServer(lang=...)); the R1/R2
+stand-ins are used only with --stand-ins, for older backend heads.
 """
 from __future__ import annotations
 
@@ -39,7 +43,7 @@ PLAN = PROPOSAL + "/execution-plan"
 TITLES = {"ar": 'إطلاق سيدار <b>«تجريبي»</b> & "Cedar"', "en": 'Cedar <b>launch</b> & "fixture"'}
 
 LAUNCHER = r'''
-import json, os, sys, threading, time
+import inspect, json, os, sys, threading, time
 from html import escape
 from pathlib import Path
 CTL = Path(os.environ["WP5_CTL"])
@@ -50,6 +54,22 @@ def _now():
 time.time = _now                      # before director is imported: Director's default clock is time.time
 import director, director_web, director_worker, lifecycle, server, store
 LANG, DB, PORT = os.environ["WP5_LANG"], os.environ["WP5_DB"], int(os.environ["WP5_PORT"])
+catalog = json.loads((server.UI / ("labels.en.json" if LANG == "en" else "labels.json")).read_text(encoding="utf-8"))
+NATIVE = "lang" in inspect.signature(server.WorkspaceServer.__init__).parameters   # #12 serves the locale itself (a449d45+)
+STAND_INS = os.environ.get("WP5_STAND_INS") == "1"
+if LANG == "en" and STAND_INS:
+    director_web.LABELS.update(catalog)          # R2/R3 stand-in: English model labels
+fields = {"l_" + k[9:].replace(".", "_").replace("-", "_"): escape(v) for k, v in catalog.items() if k.startswith("director.")}
+_render = server.render
+def render(template_name, /, **f):
+    name = template_name
+    if os.environ.get("WP5_LABEL_FIELDS") == "1" and (name.startswith("director_") or name == "execution_item"):
+        f = {**fields, **f}                       # R1 stand-in
+    out = _render(name, **f)
+    if name == "page" and LANG == "en" and STAND_INS:
+        out = out.replace('<html lang="ar" dir="rtl">', '<html lang="en" dir="ltr">', 1)   # R2 stand-in
+    return out
+server.render = render
 _tick = director_worker.tick
 def tick(path, tenant):
     return 1 if (CTL / "pause").exists() else _tick(path, tenant)
@@ -70,7 +90,7 @@ with store.database(DB) as db:
     lifecycle.transition(db, "pilot", "royal-fit-hub", 1, 0, "submit", {})
     lifecycle.transition(db, "pilot", "royal-fit-hub", 1, 1, "approve", {})
 # As server.py __main__ (at 955b230).
-srv = server.WorkspaceServer(("127.0.0.1", PORT), DB, "pilot", lang=LANG)
+srv = server.WorkspaceServer(("127.0.0.1", PORT), DB, "pilot", **({"lang": LANG} if NATIVE else {}))
 worker = director_worker.Worker(DB, "pilot")
 worker.start()
 try:
@@ -97,6 +117,14 @@ class Forms(HTMLParser):
             self.forms[-1]["fields"][a["name"]] = a.get("value") or ""
 
 
+def headings_ok(doc: str) -> bool:
+    """Exactly one h1 (page.html's view title), and no other heading repeats its text."""
+    text = lambda h: " ".join(re.sub(r"<[^>]+>", " ", h).split())  # noqa: E731
+    h1 = re.findall(r"<h1[^>]*>(.*?)</h1>", doc, re.S)
+    others = [text(h) for h in re.findall(r"<h[2-6][^>]*>(.*?)</h[2-6]>", doc, re.S)]
+    return len(h1) == 1 and text(h1[0]) not in others
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -110,6 +138,7 @@ def main() -> int:
         return 2
     checkout, out = Path(args[0]).resolve(), Path(args[1]).resolve()
     langs = {"both": ["ar", "en"], "ar": ["ar"], "en": ["en"]}[sys.argv[sys.argv.index("--lang") + 1] if "--lang" in sys.argv else "both"]
+    stand_ins = "--stand-ins" in sys.argv
     failures: list[str] = []
 
     def check(ok, msg):
@@ -119,17 +148,49 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp) / "srv"
-        shutil.copytree(checkout, work, ignore=shutil.ignore_patterns(".git", ".local", "__pycache__", "*.sqlite3", "*.db","node_modules"))
+        shutil.copytree(checkout, work, ignore=shutil.ignore_patterns(".git", ".local", "__pycache__", "*.sqlite3", "*.db", "node_modules"))
         check((work / "director_web.py").exists() and (work / "ui" / "director_run.html").exists(),
               "checkout combines the WP5 backend (director_web.py) and the template overlay (ui/director_run.html)")
         (work / "wp5_launch.py").write_text(LAUNCHER, encoding="utf-8")
         for lang in langs:
-            run_language(lang, work, Path(tmp) / lang, out / lang, check)
+            shipped_entry_point(lang, work, Path(tmp) / ("entry-" + lang), check)
+            run_language(lang, work, Path(tmp) / lang, out / lang, stand_ins, check)
     print(f"\n{'ALL PASSED' if not failures else str(len(failures)) + ' FAILED'}")
     return 1 if failures else 0
 
 
-def run_language(lang, work, tmp, out, check):
+def shipped_entry_point(lang, work, tmp, check):
+    """Start server.py exactly as an operator does and fetch the brand page: catches __main__ wiring the suite does not run."""
+    tmp.mkdir(parents=True)
+    port = free_port()
+    args = [sys.executable, "-B", "server.py", "--db", str(tmp / "e.sqlite3"), "--port", str(port)]
+    if "--lang" in (work / "server.py").read_text(encoding="utf-8"):
+        args += ["--lang", lang]
+    proc = subprocess.Popen(args, cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    code, detail = 0, ""
+    try:
+        for _ in range(100):
+            if proc.poll() is not None:
+                detail = (proc.stdout.read() or "").strip().splitlines()[-1:]
+                break
+            try:
+                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                conn.request("GET", BRAND, headers={"Host": f"127.0.0.1:{port}"})
+                r = conn.getresponse()
+                code, doc = r.status, r.read().decode("utf-8")
+                detail = re.search(r'<html lang="(\w+)" dir="(\w+)"', doc).groups()
+                break
+            except OSError:
+                time.sleep(0.1)
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+            proc.wait(10)
+    check(code == 200 and tuple(detail) == ((lang, "rtl" if lang == "ar" else "ltr")),
+          f"{lang}: shipped entry point `python3 server.py{' --lang ' + lang if '--lang' in args else ''}` starts and serves the workspace ({code} {detail})")
+
+
+def run_language(lang, work, tmp, out, stand_ins, check):
     print(f"\n== {lang}: direct HTTP workflows on the served application")
     tmp.mkdir(parents=True)
     ctl = tmp / "ctl"
@@ -141,7 +202,7 @@ def run_language(lang, work, tmp, out, check):
     port = free_port()
     host = f"127.0.0.1:{port}"
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", WP5_CTL=str(ctl), WP5_LANG=lang, WP5_DB=str(tmp / "w.sqlite3"),
-               WP5_PORT=str(port), WP5_TITLE=TITLES[lang])
+               WP5_PORT=str(port), WP5_TITLE=TITLES[lang], WP5_LABEL_FIELDS="1" if stand_ins else "0", WP5_STAND_INS="1" if stand_ins else "0")
     log = open(tmp / "server.log", "w")
     proc = subprocess.Popen([sys.executable, "-B", "wp5_launch.py"], cwd=work, env=env, stdout=log, stderr=subprocess.STDOUT)
     try:
@@ -367,25 +428,24 @@ def run_language(lang, work, tmp, out, check):
         for name, b in saved.items():
             if name == "proposal-executions":
                 continue
-            check(b.count("<h1") == 1 and b.count('class="view-title"') == 1 and not re.search(r"\$[a-z_]", b)
+            check(headings_ok(b) and not re.search(r"\$[a-z_]", b)
                   and 'class="data-banner synthetic-banner"' in b and ("data-focus" in b) == name.startswith("notice-"),
-                  f"{lang} {name}: one h1, one view title, no unbound slot, synthetic banner, focus only on notices")
+                  f"{lang} {name}: one h1, no heading repeats it, no unbound slot, synthetic banner, focus only on notices")
         if lang == "en":
             leaks = set()
             for name, b in saved.items():
                 part = b.split('class="page director"', 1)[-1] if name != "proposal-executions" else b.split('class="execution-item"', 1)[-1]
                 text = re.sub(r"<[^>]+>", "\n", re.sub(r'value="[^"]*"', "", part))
-                leaks |= {t.strip() for t in text.split("\n") if re.search("[؀-ۿ]", t)}
-            check(not leaks, f"en: localized Director views and proposal history: {sorted(leaks)}")
-
+                leaks |= {t.strip() for t in text.split("\n") if re.search("[\u0600-\u06ff]", t)}
+            check(not leaks, f"en: Director views and proposal history carry no Arabic ({sorted(leaks)[:5]})")
         for name, doc in saved.items():
             if name == "proposal-executions":
                 continue
-            view = re.search(r'data-view="(plan|grant|run|notice)"',doc).group(1)
-            title = html.escape(catalog["director."+view+".title"])
-            direction = "rtl" if lang=="ar" else "ltr"
-            check(f'lang="{lang}" dir="{direction}"' in doc and f"<title>{title} ·" in doc
-                  and f"<h1><bdi>{title}</bdi></h1>" in doc, f"{lang} {name}: localized shell and title")
+            view = re.search(r'data-view="(plan|grant|run|notice)"', doc).group(1)
+            title = html.escape(catalog["director." + view + ".title"])
+            direction = "rtl" if lang == "ar" else "ltr"
+            check(f'lang="{lang}" dir="{direction}"' in doc and f"<title>{title} ·" in doc and f"<h1><bdi>{title}</bdi></h1>" in doc,
+                  f"{lang} {name}: localized shell, document title and h1")
 
         # 11. Live keyboard pass in Chromium on this server.
         ctl_set("pause", 1)

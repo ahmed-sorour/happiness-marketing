@@ -326,8 +326,12 @@ main { padding: var(--space-5) var(--space-5) var(--space-8); min-width: 0; }
 .proposal-item { padding-block: var(--space-3); }
 .proposal-item h3 { font-size: var(--text-md); margin: 0; overflow-wrap: anywhere; }
 .proposal-brief { margin: var(--space-1) 0 0; color: var(--ink-700); font-size: var(--text-sm); white-space: pre-line; overflow-wrap: anywhere; }
+/* Anchor jumps and focused controls stop below the sticky top bar (WCAG 2.4.11). */
+html { scroll-padding-block-start: calc(var(--topbar-h) + var(--space-3)); }
 @media (max-width: 599px) {
-  .topbar { flex-wrap: wrap; padding-block: var(--space-2); }
+  /* On phones the bar wraps to two rows; sticky, it would cover a ninth of the screen and the targets under it. */
+  .topbar { flex-wrap: wrap; padding-block: var(--space-2); position: static; }
+  html { scroll-padding-block-start: var(--space-3); }
   .brand-nav { flex-basis: 100%; }
 }
 /* Canonical contract (b839f47): nav items arrive without a wrapper; empty list = no navigation. */
@@ -539,3 +543,4 @@ progress[data-state="cancelled"] { accent-color: var(--warning); }
   body:has(.director) .topbar { position: static; }
   .section-nav a { min-block-size: 44px; min-inline-size: 44px; }
 }
+.view-lead { margin-block: 0 var(--space-3); }
