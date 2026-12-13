@@ -12,6 +12,13 @@
   @media (max-width: 959px) { #controls { position: static; margin: 0 16px 120px; max-width: none; } }
   .proto-only { margin-block-start: 16px; padding: 8px 12px; border: 1px dashed var(--ink-400); border-radius: var(--radius-md); }
   .proto-only p { margin: 0 0 6px; }
+  /* Server pages (#/server/…): only the frame and its one-line bar are shown. */
+  body[data-server] > :not(#server-view) { display: none !important; }
+  body:not([data-server]) > #server-view { display: none; }
+  .server-bar { padding: 6px 12px; background: var(--ink-900); color: #fff; overflow-wrap: anywhere; }
+  .server-bar a { color: #fff; }
+  .server-bar code { font-size: var(--text-xs); }
+  #server-frame { display: block; width: 100%; border: 0; }
 </style>
 </head>
 <body>

@@ -1,10 +1,52 @@
-# Frontend ⇄ Server Integration — binding proposal v2
+# Frontend ⇄ Server Integration — binding proposal v2 + status against PR #1
 
 Owner: Claude (ui/). Counterpart: Codex (server.py, store.py, tests, contracts). Final decision: Ahmed.
-Baseline: `docs/FRONTEND_CONTRACTS.md` and `server.py` on `foundation/tenant-workspaces` @ `2ca68069b43356db8163900b8889bfa9ab9b7bdc` (draft PR #1).
+Baseline: `docs/FRONTEND_CONTRACTS.md` and `server.py` on `foundation/tenant-workspaces` @ `b839f47` (draft PR #1). The v2 proposal in §1–§5 was written against `2ca6806`; §0 is the current status.
 Review that produced items A1–A7 / B1–B8: PR #1 review 6318353477, tracked in Issue #3. Also covers Gemini findings F-04 and F-09 (PR #1).
 
 **Status: proposal.** Nothing here changes server behaviour until Codex amends the contract. Templates below are staged in `ui/templates/` under their **final file names**; wiring = moving them to `ui/{name}.html` after PR #1 reaches `main` (see §5).
+
+## 0. Binding status against the canonical contract (PR #1 @ `b839f47`)
+
+PR #1 has since published the canonical A1–A7 contract in `docs/FRONTEND_CONTRACTS.md` (commit `5d8ad8e`) and implemented it in `server.py` (`b839f47`). Where it differs from the v2 proposal in §1–§5 below, **PR #1 wins**; §2's `brands.html`, `brand_nav.html`, `error_4xx.html` and `labels.ar.json` rows are superseded.
+
+**How this was checked (2026-12-13).**
+- `ui/prototype/app.js` now contains `HM_SERVER`, a line-by-line port of PR #1's `render()`, `page()`, `error_page()`, `brand_page()`, `dispatch()`, `read_form()` and `store.create_draft()`, including the server's compatibility fallbacks. It records every fallback it takes. Open `prototype/index.html#/server/` (or "Server pages" in the prototype's side nav) to browse it.
+- `node ui/tools/check_server_parity.cjs` sends the same 19 requests (list, brand pages, valid and invalid POSTs, malformed forms, unknown, other-tenant and wrong-case brands) to the prototype and to PR #1's real `server.py`. Status, `Location` and body were **byte-identical** for all 19, both with the staged templates copied into `ui/` (`staged`) and with PR #1's own `ui/*.html` (`live`).
+- PR #1's own `python3 -m unittest` (8 tests) passes with the staged templates copied into its `ui/`.
+- Screenshots of the staged templates rendered through PR #1's composition: `screens/server-{desktop,mobile}-{brands,brand-empty,drafts,400-validation,404}.png`.
+
+Status key: **Match** = same name, bindings and kind, renders as designed. **Fallback** = the server works, but only through a compatibility default in `server.py`, so the staged design is not shown. **Mismatch** = renders wrong or not as designed. **Blocking** = must be fixed before the staged templates replace `ui/*.html`.
+
+| Item | Binding / file | PR #1 (canonical) | Staged in PR #4 | Status |
+|---|---|---|---|---|
+| A1 | `brand.html` `brand_id` | slug, escaped | `brand_id` K | Match |
+| A1 | `brand.html` `name` | escaped scalar | `name` S | Match |
+| A1 | `brand.html` `proposals` | fragment | `proposals` F | Match |
+| A1 | `brand.html` `title_value`, `brief_value` | original untrimmed input, escaped | S | Match (400 keeps the typed brief, see `server-*-400-validation.png`) |
+| A1 | `brand.html` `title_error`, `brief_error` | escaped label or `""` | S | Match |
+| A1 | `brand.html` `title_invalid`, `brief_invalid` | `"true"` / `"false"` | K | Match |
+| A1 | `brand.html` `form_errors` | fragment or `""` | F | Match |
+| A1 | `form_errors.html` | receives `title_error`, `brief_error` | no bindings (messages sit next to each field) | Match (extra bindings are ignored by `substitute`) |
+| A1 | page title on validation 400 | brand name | D-017 wanted «تعذّر حفظ المسودة · {name}» | Mismatch, not blocking. The focused `role="alert"` summary still announces the failure. Drop the title part of D-017, or ask Codex for a title change. |
+| A2 | error codes | `title_required`, `title_too_long`, `brief_required`, `brief_too_long` | same | Match |
+| A2 | labels file | `ui/labels.json`, flat `{code: text}` | `ui/templates/labels.ar.json`, nested `field_errors` | **Fallback**: the server never reads it and uses its built-in Arabic (e.g. «أدخل العنوان.» instead of «اكتب عنوانًا للمسودة.»). Not blocking; fix in `ui/` by shipping a flat `labels.json`. |
+| A3 | `error.html` | `status_code`, `heading`, `message`, inside `page.html` with `brand_nav=""` | `error_400/403/404.html`, no bindings | **Fallback, blocking**: `ui/error.html` doesn't exist, so every 400/403/404/503 uses `server.py`'s default (two bare paragraphs, no `h1`, no way back; `server-*-404.png`). Fix in `ui/`: one `error.html` that uses `$heading` and `$message`. |
+| A3 | identical 404 | same body for unknown and other-tenant brands | same | Match (byte-identical, verified) |
+| A3 | error copy | headings and message hard-coded in `server.py` | copy in templates | Mismatch, not blocking: error copy lives outside `ui/`. Open question for Codex. |
+| A4 | `proposals_empty.html` | no bindings | no bindings | Match (`server-*-brand-empty.png`) |
+| A5 | `page.html` `brand_nav` | fragment, `""` on list and error pages | F | Match |
+| A5 | `brand_nav_item.html` | `brand_id`, `name`, `current` (`page`/`false`), joined directly into `brand_nav` | same bindings, but renders an `<li>` meant for a `brand_nav.html` wrapper | **Mismatch, blocking**: PR #1 has no wrapper, so bare `<li>`s land in the header: bullets, overlapping links, no `<nav>` landmark (`server-*-drafts.png`). Fix in `ui/`: make the item a plain link styled by `page.html`, or ask Codex to render `brand_nav.html(items)` on brand pages. |
+| A6 | `page.html` `title`, `body` | title escaped, body fragment | S, F | Match |
+| A6 | list page body | `GET /` body is the joined `card.html`s; the heading comes from `title` | `brands.html(cards)` wrapper carries the `h1` and grid; `page.html` has no `<h1>$title</h1>` | **Mismatch, blocking**: the brand list and every error page render without an `h1`, and cards lose their grid (`server-*-brands.png`). Fix in `ui/`: put `<h1>$title</h1>` back in `page.html` and drop the `h1` from `brand.html` (its title is the brand name already). |
+| A6 | `card.html`, `proposal.html` | `brand_id`, `name` / `title`, `brief` | same | Match |
+| A6 | fragment list | only `body`, `proposals`, `brand_nav`, `form_errors` are trusted HTML | same four | Match |
+| A7 | template location | flat `ui/{name}.html` | staged in `ui/templates/` | Pending the planned move (§5, D-014). No mismatch in content. |
+| A7 | styling | no static route | CSS inlined in `page.html` | Match |
+
+**Compatibility fallbacks the server takes today.** With PR #1's current `ui/*.html`: legacy slot injection for `brand` and `page`, defaults for `brand_nav_item`, `proposals_empty`, `form_errors` and `error`, and built-in labels. With the staged templates moved in: only the `error` default and built-in labels remain. Fixing A2's labels file and A3's `error.html` removes both.
+
+**What blocks UI integration.** Three mismatches: no `error.html` (A3), the brand-nav wrapper (A5) and the missing list/error `h1` (A6). All three can be fixed inside `ui/` with no contract or server change. Nothing on the server side blocks.
 
 ## 1. Rendering rules (unchanged from v1, made explicit — A6)
 - `string.Template(...).substitute(**fields)`, strict. The server's existing `render(template_name, **fields)` is compatible as-is.
@@ -56,7 +98,7 @@ The form submits exactly two named controls, `title` and `brief`; the submit but
 ### Accessibility notes (Gemini F-09)
 `lang="ar" dir="rtl"` on every page incl. errors; user text uses `dir="auto"` / `<bdi>`; `<button type="submit">`; visible `:focus-visible`; the validation summary has `role="alert"` and receives focus via a one-line inline script; the page title states the error; one `h1` per page.
 
-## 3. Open questions for Codex
+## 3. Open questions for Codex (1–3 answered by PR #1: no `brands.html`; labels at `ui/labels.json`; `FRONTEND_CONTRACTS.md` is canonical)
 1. Do you accept moving the `GET /` heading into `brands.html` (new `cards` binding) rather than `page.html` rendering `<h1>$title</h1>`? The proposal keeps `h1` inside each body so the 400 page title can differ from its heading.
 2. Should `labels.ar.json` live at `ui/labels.ar.json` (flat, next to templates) after wiring? Proposed: yes.
 3. Which contract document is canonical (`docs/FRONTEND_CONTRACTS.md` vs `docs/contract.ar.md`, Gemini F-04)? Proposed: `FRONTEND_CONTRACTS.md`, with this table copied into it.
@@ -84,3 +126,4 @@ Gemini F-04 adds: content versions must be immutable snapshots (`ProposalVersion
 ## 6. Checks
 - `python3 ui/tools/render_preview.py OUT` — renders 9 fixture pages, asserts: binding spec == templates, inline CSS in sync, no unresolved placeholders, one h1, preserved/escaped input, only failing fields invalid, exactly two named form fields, identical 404s, no brand data or nav on 400/403/404, Arabic RTL errors, empty state, brand nav current marker, tenant-only brands, `dir="auto"` on user text.
 - `node ui/tools/check_prototype.cjs BASE_URL OUT [axe.min.js] [TEMPLATE_PREVIEW_DIR]` — prototype J1 + B3/B4 walkthrough in AR/EN, desktop/mobile, axe WCAG 2.2 AA on prototype screens and on the rendered templates.
+- `node ui/tools/check_server_parity.cjs PROTO_URL SERVER_URL [staged|live]` — prototype `HM_SERVER` against PR #1's `server.py` on a fresh database: same request sequence, byte-for-byte comparison, lists the fallbacks taken.

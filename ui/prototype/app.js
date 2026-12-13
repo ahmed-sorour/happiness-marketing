@@ -133,7 +133,7 @@
           if (it.planned) return '<li><span class="planned">' + esc(t("mod." + it.key)) + " <small>" + esc(t("planned")) + "</small></span></li>";
           return '<li><a href="#/b/' + bid + it.path + '"' + (activeKey === it.key ? ' aria-current="page"' : "") + ">" + esc(t("mod." + it.key)) + "</a></li>";
         }).join("") + "</ul>";
-      }).join("") + '<h2>' + esc(t("nav.g.proto")) + '</h2><ul><li><a href="#/states"' + (activeKey === "states" ? ' aria-current="page"' : "") + ">" + esc(t("mod.states")) + "</a></li></ul>";
+      }).join("") + '<h2>' + esc(t("nav.g.proto")) + '</h2><ul><li><a href="#/states"' + (activeKey === "states" ? ' aria-current="page"' : "") + ">" + esc(t("mod.states")) + "</a></li><li><a href=\"#/server/brands/" + bid + "\">" + esc(t("mod.server")) + "</a></li></ul>";
     }
     renderControls();
   }
@@ -333,6 +333,261 @@
     return '<div class="page-narrow">' + state("error", "?", t("nf.title"), t("nf.body"), '<a class="btn btn-primary" href="#/">' + esc(t("brands.title")) + "</a>") + "</div>";
   }
 
+  // ---------- server pages: PR #1 composition (contract v1) ----------
+  // A line-by-line port of server.py's render()/page()/error_page()/brand_page()/dispatch() and
+  // store.create_draft() at foundation/tenant-workspaces b839f47, run on in-browser synthetic data.
+  // It renders the real ui/ templates the same way the server does, including the server's
+  // compatibility fallbacks (DEFAULTS for missing partials, built-in LABELS, legacy slot injection),
+  // and records every fallback it takes so ui/docs/integration.md can report binding status.
+  // Routes: #/server/ · #/server/brands/{id} · #/server/{anything else} → 404.
+  // Template source: ?tpl=staged (default, ui/templates/ = the files that move to ui/{name}.html)
+  // or ?tpl=live (PR #1's current ui/*.html baseline).
+  var SERVER = (function () {
+    var KEY = "hm-server-v1";
+    // server.py DEFAULTS, LABELS and error headings, verbatim.
+    var DEFAULTS = {
+      "error": "<p role='alert'>$status_code — $heading</p><p>$message</p>",
+      "form_errors": "<p role='alert'>$title_error $brief_error</p>",
+      "proposals_empty": "<p>لا توجد مقترحات بعد.</p>",
+      "brand_nav_item": '<a href="/brands/$brand_id" aria-current="$current">$name</a> '
+    };
+    var BUILTIN_LABELS = {
+      "title_required": "أدخل العنوان.",
+      "brief_required": "أدخل الموجز.",
+      "title_too_long": "الحد الأقصى للعنوان 120 حرفًا.",
+      "brief_too_long": "الحد الأقصى للموجز 3000 حرف."
+    };
+    var HEADINGS = { 400: "طلب غير صالح", 403: "طلب غير مسموح", 404: "الصفحة غير موجودة", 503: "المساحة غير متاحة" };
+    var MESSAGE = "يمكنك العودة إلى الصفحة الرئيسية.";
+    var LIST_TITLE = "البراندات";
+    // store.BRANDS for the pilot tenant, in rowid order. Synthetic.
+    var BRANDS = [["royal-fit-hub", "Royal Fit Hub"], ["maktab-almotakhasis", "مكتب المتخصص"]];
+    var NAMES = ["page", "card", "brand", "proposal", "proposals_empty", "form_errors", "error", "brand_nav_item"];
+    var SEED = [
+      { id: 1, brand_id: "royal-fit-hub", title: "إطلاق خط الملابس الرياضية", brief: "محتوى مع مدربين." },
+      { id: 2, brand_id: "royal-fit-hub", title: "حملة العودة للتمرين — January", brief: "الهدف: رفع مبيعات الحزم.\nالقنوات: Instagram و TikTok.\n<b>ليس وسمًا</b>" }
+    ];
+
+    var sources = {};   // dir -> { templates: {name: text|null}, labels: object|null }
+    var trace = [];     // fallbacks taken by the last request
+
+    function db() {
+      var d; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { d = null; }
+      return d || { proposals: SEED.slice(), nextId: 3 };
+    }
+    function commit(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* private mode */ } }
+    function reset(empty) { commit(empty ? { proposals: [], nextId: 1 } : { proposals: SEED.slice(), nextId: 3 }); }
+
+    function dir() { return /[?&]tpl=live\b/.test(location.search) ? "../" : "../templates/"; }
+    function load(d) {
+      d = d || dir();
+      if (sources[d]) return Promise.resolve(sources[d]);
+      function get(url) { return fetch(url, { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : null; }, function () { return null; }); }
+      return Promise.all(NAMES.map(function (n) { return get(d + n + ".html"); }).concat([get(d + "labels.json")])).then(function (res) {
+        var tpl = {}; NAMES.forEach(function (n, i) { tpl[n] = res[i]; });
+        return (sources[d] = { templates: tpl, labels: res[NAMES.length] == null ? null : JSON.parse(res[NAMES.length]) });
+      });
+    }
+
+    // html.escape(s, quote=True)
+    function escape(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
+    }
+    // string.Template: delimiter $, idpattern (?a:[_a-z][_a-z0-9]*) with re.IGNORECASE.
+    var TPL_RE = /\$(?:(\$)|([_a-z][_a-z0-9]*)|\{([_a-z][_a-z0-9]*)\}|())/gi;
+    function identifiers(src) {
+      var out = [], m; TPL_RE.lastIndex = 0;
+      while ((m = TPL_RE.exec(src))) { var n = m[2] || m[3]; if (n && out.indexOf(n) < 0) out.push(n); if (m[0] === "$") TPL_RE.lastIndex++; }
+      return out;
+    }
+    function substitute(src, fields) {
+      return src.replace(TPL_RE, function (all, esc$, named, braced, invalid) {
+        if (esc$) return "$";
+        var n = named || braced;
+        if (n) { if (!Object.prototype.hasOwnProperty.call(fields, n)) throw new Error("KeyError: '" + n + "'"); return String(fields[n]); }
+        throw new Error("ValueError: Invalid placeholder in string");
+      });
+    }
+    function replaceAll(s, a, b) { return s.split(a).join(b); }
+
+    function render(src, name, fields) {
+      var text = src.templates[name];
+      if (text == null) {
+        if (!(name in DEFAULTS)) throw new Error("KeyError: '" + name + "'");
+        text = DEFAULTS[name]; note("default:" + name);
+      }
+      var slots = identifiers(text);
+      if (name === "brand" && slots.indexOf("title_value") < 0) {
+        text = "$form_errors" + replaceAll(replaceAll(text, '<input name="title"', '<input name="title" value="$title_value"'), "</textarea>", "$brief_value</textarea>");
+        note("legacy-slots:brand");
+      }
+      if (name === "page" && slots.indexOf("brand_nav") < 0) { text = replaceAll(text, "<main>", "<main>$brand_nav"); note("legacy-slots:page"); }
+      return substitute(text, fields);
+    }
+    function note(x) { if (trace.indexOf(x) < 0) trace.push(x); }
+
+    function labels(src) {
+      var l = {}; Object.keys(BUILTIN_LABELS).forEach(function (k) { l[k] = BUILTIN_LABELS[k]; });
+      if (src.labels) Object.keys(src.labels).forEach(function (k) { l[k] = src.labels[k]; }); else note("builtin-labels");
+      return l;
+    }
+    function page(src, title, body, status, nav) {
+      return { status: status || 200, html: render(src, "page", { title: escape(title), body: body, brand_nav: nav || "" }) };
+    }
+    function errorPage(src, status) {
+      var heading = HEADINGS[status];
+      var body = render(src, "error", { status_code: status, heading: heading, message: MESSAGE });
+      return page(src, heading, body, status);
+    }
+    function brandPage(src, d, brand, brands, title, brief, errors) {
+      errors = errors || {}; var L = labels(src);
+      var messages = {};
+      ["title", "brief"].forEach(function (k) { messages[k + "_error"] = k in errors ? escape(L[errors[k]]) : ""; });
+      var nav = BRANDS.map(function (b) {
+        return render(src, "brand_nav_item", { brand_id: escape(b[0]), name: escape(b[1]), current: b[0] === brand ? "page" : "false" });
+      }).join("");
+      var rows = d.proposals.filter(function (p) { return p.brand_id === brand; }).sort(function (a, b) { return b.id - a.id; })
+        .map(function (p) { return render(src, "proposal", { title: escape(p.title), brief: escape(p.brief) }); }).join("");
+      var fields = {
+        brand_id: escape(brand), name: escape(brands[brand]),
+        proposals: rows || render(src, "proposals_empty", {}),
+        title_value: escape(title || ""), brief_value: escape(brief || ""),
+        title_invalid: String("title" in errors), brief_invalid: String("brief" in errors),
+        form_errors: Object.keys(errors).length ? render(src, "form_errors", messages) : ""
+      };
+      Object.keys(messages).forEach(function (k) { fields[k] = messages[k]; });
+      return page(src, brands[brand], render(src, "brand", fields), Object.keys(errors).length ? 400 : 200, nav);
+    }
+
+    // server.Handler.read_form (body is the urlencoded string a browser would send).
+    function utf8Length(s) { return new TextEncoder().encode(s).length; }
+    function readForm(body) {
+      var size = utf8Length(body);
+      if (!(size >= 1 && size <= 50000)) throw new Error("ValueError");
+      if (/%(?![0-9a-fA-F]{2})/.test(body)) throw new Error("ValueError");
+      if (1 + (body.match(/&/g) || []).length > 2) throw new Error("ValueError");  // max_num_fields=2
+      var fields = {};
+      body.split("&").forEach(function (pair) {
+        var i = pair.indexOf("=");
+        if (i < 0) throw new Error("ValueError");  // strict_parsing
+        var dec = function (x) { return decodeURIComponent(x.replace(/\+/g, " ")); };  // throws on invalid UTF-8
+        var k = dec(pair.slice(0, i)), v = dec(pair.slice(i + 1));
+        (fields[k] = fields[k] || []).push(v);
+      });
+      Object.keys(fields).forEach(function (k) {
+        if ((k !== "title" && k !== "brief") || fields[k].length !== 1) throw new Error("ValueError");
+      });
+      return [fields.title ? fields.title[0] : "", fields.brief ? fields.brief[0] : ""];
+    }
+    // str.strip() whitespace and len() in code points.
+    var PY_WS = "\t\n\x0b\x0c\r\x1c\x1d\x1e\x1f \x85\xa0                　";
+    function pyStrip(s) {
+      var a = Array.from(s), i = 0, j = a.length;
+      while (i < j && PY_WS.indexOf(a[i]) >= 0) i++;
+      while (j > i && PY_WS.indexOf(a[j - 1]) >= 0) j--;
+      return a.slice(i, j).join("");
+    }
+    function createDraft(d, brand, title, brief) {
+      var errors = {};
+      [["title", title, 120], ["brief", brief, 3000]].forEach(function (f) {
+        Array.from(f[1]).forEach(function (ch) {
+          if (f[0] === "brief" && "\r\n\t".indexOf(ch) >= 0) return;
+          if (/\p{Cc}/u.test(ch) || ch === "‮" || ch === "‭") throw new Error("ValueError: Unsafe character");
+        });
+        var v = pyStrip(f[1]);
+        if (!v) errors[f[0]] = f[0] + "_required";
+        else if (Array.from(v).length > f[2]) errors[f[0]] = f[0] + "_too_long";
+      });
+      if (Object.keys(errors).length) { var e = new Error("FieldErrors"); e.errors = errors; throw e; }
+      d.proposals.push({ id: d.nextId++, brand_id: brand, title: pyStrip(title), brief: pyStrip(brief) });
+    }
+
+    // server.Handler.dispatch. opts.deny renders the Host/Origin policy failure (not reachable from a browser here).
+    function request(method, rawPath, body, opts) {
+      trace = [];
+      return load().then(function (src) {
+        if (opts && opts.deny) return errorPage(src, 403);
+        if (opts && opts.unavailable) return errorPage(src, 503);
+        var path = rawPath.split("?")[0];
+        var d = db();
+        var brands = {}; BRANDS.forEach(function (b) { brands[b[0]] = b[1]; });
+        if (method === "GET" && path === "/") {
+          var cards = BRANDS.map(function (b) { return render(src, "card", { brand_id: escape(b[0]), name: escape(b[1]) }); }).join("");
+          return page(src, LIST_TITLE, cards);
+        }
+        var m = path.match(method === "POST" ? /^\/brands\/([a-z-]+)\/proposals$/ : /^\/brands\/([a-z-]+)$/);
+        if (!m || !(m[1] in brands)) return errorPage(src, 404);
+        var brand = m[1];
+        if (method === "GET") return brandPage(src, d, brand, brands);
+        var title = "", brief = "";
+        try {
+          var f = readForm(body || ""); title = f[0]; brief = f[1];
+          createDraft(d, brand, title, brief);
+        } catch (e) {
+          if (e.errors) return brandPage(src, d, brand, brands, title, brief, e.errors);
+          return errorPage(src, 400);
+        }
+        commit(d);
+        return { status: 303, location: "/brands/" + brand, html: "" };
+      }).then(function (res) { res.trace = trace.slice(); res.templates = dir(); return res; });
+    }
+
+    // ---- view: the server document in a frame, with a one-line prototype bar ----
+    var last = null;
+    function ensureView() {
+      var v = document.getElementById("server-view");
+      if (v) return v;
+      v = document.createElement("div"); v.id = "server-view";
+      v.innerHTML = '<div class="server-bar small" id="server-bar" role="status"></div><iframe id="server-frame"></iframe>';
+      document.body.appendChild(v);
+      var frame = v.querySelector("iframe");
+      frame.addEventListener("load", function () {
+        var doc = frame.contentDocument; if (!doc) return;
+        doc.addEventListener("click", function (e) {
+          var a = e.target.closest && e.target.closest("a[href]"); if (!a) return;
+          var href = a.getAttribute("href");
+          if (href.charAt(0) === "/") { e.preventDefault(); location.hash = "#/server" + href; }
+        });
+        doc.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var form = e.target;
+          var body = new URLSearchParams(new FormData(form)).toString();
+          request("POST", form.getAttribute("action"), body).then(function (res) {
+            if (res.status === 303) { if (location.hash === "#/server" + res.location) show(); else location.hash = "#/server" + res.location; }
+            else paint("POST " + form.getAttribute("action"), res);
+          }, function (err) { paint("POST", { status: 500, html: "", trace: [String(err)] }); });
+        });
+        size();
+      });
+      window.addEventListener("resize", size);
+      return v;
+    }
+    function size() {
+      var f = document.getElementById("server-frame");
+      if (!f || !f.contentDocument || !f.contentDocument.documentElement) return;
+      f.style.height = "0px";
+      f.style.height = f.contentDocument.documentElement.scrollHeight + "px";
+    }
+    function paint(label, res) {
+      last = res;
+      var bar = document.getElementById("server-bar");
+      bar.innerHTML = '<a href="#/">' + esc(t("srv.back")) + "</a> · <strong>" + esc(t("srv.title")) + '</strong> · <span dir="ltr"><code>' + esc(label) +
+        "</code> → <code data-http>" + res.status + "</code> · " + esc(t("srv.tpl")) + " <code>" + esc(res.templates === "../" ? "ui/" : "ui/templates/") + "</code> · " +
+        esc(t("srv.fallbacks")) + " <code data-fallbacks>" + esc(res.trace.length ? res.trace.join(", ") : t("srv.none")) + "</code></span>";
+      document.getElementById("server-frame").srcdoc = res.html;
+    }
+    function show() {
+      var path = location.hash.replace(/^#\/server/, "") || "/";
+      document.body.setAttribute("data-server", "");
+      ensureView();
+      return request("GET", path).then(function (res) { paint("GET " + path, res); },
+        function (err) { paint("GET " + path, { status: 500, html: "", trace: [String(err)], templates: dir() }); });
+    }
+    function leave() { document.body.removeAttribute("data-server"); }
+    return { request: request, load: load, reset: reset, show: show, leave: leave, escape: escape, last: function () { return last; } };
+  })();
+  window.HM_SERVER = SERVER;
+
   // ---------- router ----------
   function route() {
     var h = location.hash.replace(/^#/, "") || "/";
@@ -483,6 +738,8 @@
   // Prototype-only helper: simulate the producer resubmitting a revised version (someone else's action in the real product).
   var origRoute = route;
   route = function () {
+    if (/^#\/server(\/|$)/.test(location.hash)) { SERVER.show(); return; }
+    SERVER.leave();
     origRoute();
     var m = location.hash.match(/^#\/b\/[\w-]+\/p\/(\d+)$/);
     var p = m && proposal(+m[1]);

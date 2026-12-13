@@ -15,7 +15,7 @@ ui/
 ```bash
 python3 -m http.server -d ui 8765
 ```
-Open `http://localhost:8765/prototype/` for the prototype. Render the server templates with fixtures (and run their contract checks):
+Open `http://localhost:8765/prototype/` for the prototype, and `http://localhost:8765/prototype/#/server/` for the server pages rendered exactly as PR #1's `server.py` composes them (`?tpl=live` reads `ui/*.html` instead of `ui/templates/`). Render the server templates with fixtures (and run their contract checks):
 ```bash
 python3 ui/tools/render_preview.py /tmp/ui-preview
 ```
@@ -27,6 +27,10 @@ python3 ui/tools/render_preview.py --write-css
 ## Checks
 ```bash
 node ui/tools/check_prototype.cjs http://localhost:8765 /tmp/ui-shots path/to/axe.min.js /tmp/ui-preview
+```
+Compare that renderer with PR #1's real server (see `docs/integration.md` §0):
+```bash
+node ui/tools/check_server_parity.cjs http://localhost:8765 http://localhost:3101 staged
 ```
 Needs `playwright`; the axe and template-preview arguments are optional (`npm i axe-core` anywhere and pass `node_modules/axe-core/axe.min.js`).
 
