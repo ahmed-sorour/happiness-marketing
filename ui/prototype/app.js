@@ -435,7 +435,12 @@
       return l;
     }
     function page(src, title, body, status, nav) {
-      return { status: status || 200, html: render(src, "page", { title: escape(title), body: body, brand_nav: nav || "" }) };
+      return { status: status || 200, html: render(src, "page", {
+        title: escape(title), body: body, brand_nav: nav || "", lang: "ar", dir: "rtl",
+        workspace_name: "مساحة التسويق", skip_label: "تخطَّ إلى المحتوى", mode_label: "وضع البيانات",
+        mode_note: "بيئة تطوير محلية — بيانات تجريبية، ليست نتائج فعلية",
+        switch_brand: "تبديل البراند", brand_label: "البراند:"
+      }) };
     }
     function errorPage(src, status) {
       var heading = HEADINGS[status];
