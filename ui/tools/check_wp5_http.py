@@ -118,11 +118,11 @@ class Forms(HTMLParser):
 
 
 def headings_ok(doc: str) -> bool:
-    """Exactly one h1 (page.html's view title), and no other heading repeats its text."""
+    """Exactly one h1 (page.html's view title), and no two headings on the page share a text."""
     text = lambda h: " ".join(re.sub(r"<[^>]+>", " ", h).split())  # noqa: E731
     h1 = re.findall(r"<h1[^>]*>(.*?)</h1>", doc, re.S)
-    others = [text(h) for h in re.findall(r"<h[2-6][^>]*>(.*?)</h[2-6]>", doc, re.S)]
-    return len(h1) == 1 and text(h1[0]) not in others
+    every = [text(h) for h in re.findall(r"<(h[1-6])[^>]*>(.*?)</\1>", doc, re.S) for h in [h[1]]]
+    return len(h1) == 1 and len(every) == len(set(every))
 
 
 def free_port() -> int:
@@ -430,7 +430,7 @@ def run_language(lang, work, tmp, out, stand_ins, check):
                 continue
             check(headings_ok(b) and not re.search(r"\$[a-z_]", b)
                   and 'class="data-banner synthetic-banner"' in b and ("data-focus" in b) == name.startswith("notice-"),
-                  f"{lang} {name}: one h1, no heading repeats it, no unbound slot, synthetic banner, focus only on notices")
+                  f"{lang} {name}: one h1, no repeated heading, no unbound slot, synthetic banner, focus only on notices")
         if lang == "en":
             leaks = set()
             for name, b in saved.items():

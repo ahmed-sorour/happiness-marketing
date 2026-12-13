@@ -44,7 +44,7 @@ Everything shown is synthetic. Every Director page carries a non-dismissable syn
   - optional links with an empty URL (`a[href=""]`);
   - empty times and labels.
 - **Authorization confirmation.** It is a `required` checkbox **without a name**. Browsers enforce it without JavaScript, and the POST carries only #12's fields: `read_form` rejects unknown fields with 400.
-- **Headings.** Since `a449d45`, #12 passes the view title (`director.{plan,grant,run,notice}.title`) to `page.html`, which renders it as the h1. The bodies add no heading of their own at that level, and the breadcrumb's last item carries the record number (`aria-current`). Every check requires exactly one h1 and no heading repeating it. Only notice pages carry `data-focus` (PR12-01).
+- **Headings.** Since `a449d45`, #12 passes the view title (`director.{plan,grant,run,notice}.title`) to `page.html`, which renders it as the h1. The bodies add no heading of their own at that level, and the breadcrumb's last item carries the record number (`aria-current`). Every check requires exactly one h1 and no two headings with the same text; the per-artifact “Text” caption is a paragraph, not an h3, so six artifacts do not add six identical headings. Only notice pages carry `data-focus` (PR12-01).
 - **Relative links.** The run page builds proposal and plan links from `proposal_id` with relative URLs (`../proposals/$proposal_id`). Refresh links to `$run_id`.
 
 ## 2. Labels
@@ -91,7 +91,7 @@ It changes no backend file. It posts the forms the pages render (action plus nam
 | Budget | A ceiling of 40 fails the run, and the localized notice says the step was refused before its first attempt. |
 | Expiry | With the clock shifted past the lifetime, the worker closes the run as expired. The receipt reads expired and offers nothing to start. |
 | Proposal and 404 | One history item per authorization, each linked. An unknown run returns 404. |
-| Every page | One h1, no heading repeats it, no unbound slot, synthetic banner, `data-focus` only on notices. |
+| Every page | One h1, no repeated heading text, no unbound slot, synthetic banner, `data-focus` only on notices. |
 | Shipped entry point | `python3 server.py --lang ar|en` starts and serves the workspace in that language (the suite never runs `__main__`). |
 | English | Director content is English. Since `a449d45` no Arabic remains; any Arabic outside the known R3 list fails the check. |
 | Keyboard (`check_wp5_live.cjs`, Chromium at 1280 and 390) | Tab reaches the confirmation with a visible focus ring; Space checks it; Enter authorizes. Tab then Enter starts the run. Tab, Enter, Tab, Enter goes through the cancel confirmation and cancels. No console errors. |
