@@ -1,0 +1,32 @@
+<div class="row proposal-meta">
+  <span class="chip" data-status="$status">$status_label</span>
+  <span class="muted small num">النسخة $version من $version_count</span>
+  <a class="small" href="/brands/$brand_id">العودة إلى مقترحات البراند</a>
+  <a class="small show-sm" href="#decision-heading">انتقل إلى القرار</a>
+</div>
+$notice
+<div class="review">
+  <div class="review-content stack-lg">
+    <section class="card" aria-labelledby="brief-heading">
+      <h2 id="brief-heading">الموجز</h2>
+      <div class="prose"><bdi>$brief</bdi></div>
+    </section>
+    <section class="card" aria-labelledby="requests-heading">
+      <h2 id="requests-heading">طلبات التعديل</h2>
+      <ul class="list">$change_requests</ul>
+    </section>
+    <section class="card" aria-labelledby="tasks-heading">
+      <h2 id="tasks-heading">مهام الإنتاج</h2>
+      $tasks
+    </section>
+    <section class="card" aria-labelledby="history-heading">
+      <h2 id="history-heading">سجل النسخ</h2>
+      <ol class="timeline">$versions</ol>
+    </section>
+  </div>
+  <aside class="card decision-panel" aria-labelledby="decision-heading">
+    <h2 id="decision-heading">القرار</h2>
+    $approval
+    $actions
+  </aside>
+</div>
