@@ -120,7 +120,11 @@ class Director:
                     (tenant,brand,approval_id,actor,plan,digest,issued,expires) VALUES(?,?,?,?,?,?,?,?)""",
                     (self.tenant,self.brand,approval,self.actor,fixture.canonical(plan),digest,now,
                      now+plan["ttl"])).lastrowid
-            return self.command(db,"authorize",key,[proposal,version,approval,digest,ceiling],issue)
+            grant_id = self.command(db,"authorize",key,[proposal,version,approval,digest,ceiling],issue)
+            grant = self.grant(db,grant_id)
+            plan = json.loads(grant["plan"])
+            return dict(grant_id=grant_id,expires=grant["expires"],ceiling=plan["ceiling"],
+                        attempt_limit=plan["policy"]["attempts"])
 
     def grant(self, db, grant):
         validate_ids(grant)
@@ -188,7 +192,8 @@ class Director:
                 if row["status"] == "running":
                     self.close(db,run,"cancelled")
                 return run
-            return self.command(db,"cancel",key,run,stop)
+            self.command(db,"cancel",key,run,stop)
+            return dict(db.execute("SELECT id,status,finished FROM execution_run WHERE id=?", (run,)).fetchone())
 
     def revoke(self, grant_id, key):
         with self.transaction("revoke") as db:
@@ -351,7 +356,10 @@ class Director:
             wakes.extend(n["available"] for n in nodes if n["status"]=="retry_wait")
             if row["status"]=="running":
                 wakes.append(grant["expires"])
-            events = db.execute("SELECT * FROM execution_event WHERE run=? AND seq>? ORDER BY seq LIMIT ?",
+            # Append-only events have stable per-run ordinals. Global IDs never leave this read.
+            events = db.execute("""SELECT * FROM (SELECT row_number() OVER (ORDER BY seq) AS seq,
+                actor,run,node,generation,operation,reason,at,correlation FROM execution_event WHERE run=?)
+                WHERE seq>? ORDER BY seq LIMIT ?""",
                                 (run,cursor,limit)).fetchall()
             return dict(run=dict(row),nodes=nodes,attempts=attempts,artifacts=records("execution_artifact","node"),
                         events=[dict(e) for e in events], next_cursor=events[-1]["seq"] if events else cursor,

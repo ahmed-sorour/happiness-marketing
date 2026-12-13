@@ -33,6 +33,7 @@ TABLES = {
 def initialize(db):
     for name, columns in TABLES.items():
         db.execute(f"CREATE TABLE IF NOT EXISTS {name} ({columns})")
+    db.execute("CREATE INDEX IF NOT EXISTS wp4_events_by_run ON execution_event(run,seq)")
     immutable = ("approval", "execution_grant", "grant_revocation", "execution_artifact",
                  "execution_event", "execution_receipt", "execution_edge")
     for table in (*immutable, "production_task", "execution_attempt"):

@@ -34,7 +34,10 @@ class LedgerTest(TestCase):
 
     def grant(self, key="grant", ceiling=100_000):
         digest = self.d.preview(1,1,1,ceiling)["digest"]
-        return self.d.authorize(1,1,1,digest,key,ceiling)
+        receipt = self.d.authorize(1,1,1,digest,key,ceiling)
+        self.assertEqual(receipt["ceiling"],ceiling)
+        self.assertEqual(receipt["attempt_limit"],3)
+        return receipt["grant_id"]
 
     def start(self):
         self.approve()
@@ -141,7 +144,7 @@ class LedgerTest(TestCase):
         self.assertEqual([a["content"] for a in state["artifacts"]],[a["content"] for a in state2["artifacts"]])
         self.assertEqual(state["estimated_microusd"],state2["estimated_microusd"])
         page = self.d.inspect(1,limit=3)
-        self.assertEqual(len(page["events"]),3)
+        self.assertEqual([e["seq"] for e in page["events"]],[1,2,3])
         self.assertGreater(self.d.inspect(1,page["next_cursor"])["events"][0]["seq"],page["next_cursor"])
         with store.database(self.path) as db:
             self.assertEqual({r[0] for r in db.execute("SELECT status FROM production_task")},{"todo"})
@@ -169,7 +172,7 @@ class LedgerTest(TestCase):
             claim = self.d.claim(run)
             if mode=="cancel":
                 self.d.cancel(run,mode)
-                self.assertEqual(self.d.cancel(run,mode),run)
+                self.assertEqual(self.d.cancel(run,mode)["status"],"cancelled")
             elif mode=="expiry":
                 self.now+=3600
                 self.assertIsNone(self.d.claim(run))
