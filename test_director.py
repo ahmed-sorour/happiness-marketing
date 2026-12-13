@@ -299,6 +299,10 @@ class LedgerTest(TestCase):
         digest = self.d.preview(1,1,1)["digest"]
         with patch.dict(f.REGISTRY,copy=f.Route("unknown","publish",("brief",))):
             self.denied(403,self.d.authorize,1,1,1,digest,"invalid")
+        with patch.dict(f.POLICY,adapter="unsupported"):
+            self.denied(403,self.d.preview,1,1,1)
+            self.denied(403,self.d.authorize,1,1,1,digest,"unsupported")
+        self.assertEqual(self.count("execution_run"),0)
         self.assertEqual(self.count("execution_grant"),0)
 
     def test_identity_alias_and_malformed_references(self):

@@ -25,8 +25,15 @@ _APPROVED_ROUTES = MappingProxyType({
 })
 REGISTRY = dict(_APPROVED_ROUTES)
 PRODUCTION = {"copy", "design", "video", "voice"}
-POLICY = dict(registry="local-v1", graph="six-v1", adapter="fixture-v1", catalog="cedar-v1",
-              tariff="fixture-usd-v1", seed=1, attempts=3, lease=30, output_tokens=128)
+_APPROVED_POLICY = MappingProxyType(dict(registry="local-v1", graph="six-v1", adapter="fixture-v1", catalog="cedar-v1",
+              tariff="fixture-usd-v1", seed=1, attempts=3, lease=30, output_tokens=128))
+POLICY = dict(_APPROVED_POLICY)
+
+
+def resolve_policy():
+    if POLICY != _APPROVED_POLICY:
+        raise ValueError("Unsupported fixture configuration")
+    return dict(_APPROVED_POLICY)
 
 
 def canonical(value):

@@ -78,11 +78,12 @@ class Director:
         require(snap, 409, "approval_mismatch")
         tasks = dict(db.execute("SELECT kind,id FROM production_task WHERE approval_id=?", (approval,)))
         try:
+            policy = fixture.resolve_policy()
             nodes = fixture.graph(fixture.REGISTRY, tasks)
         except ValueError as error:
             raise Refusal(403, "invalid_graph") from error
         return dict(tenant=self.tenant, brand=self.brand, proposal=proposal, version=version, approval=approval,
-                    snapshot=dict(snap), nodes=nodes, policy=dict(fixture.POLICY), ceiling=ceiling, ttl=3600)
+                    snapshot=dict(snap), nodes=nodes, policy=policy, ceiling=ceiling, ttl=3600)
 
     def preview(self, proposal, version, approval, ceiling=100_000):
         with self.transaction("preview", write=False) as db:
