@@ -335,7 +335,8 @@
 
   // ---------- server pages: PR #1 composition (contract v1) ----------
   // A line-by-line port of server.py's render()/page()/error_page()/brand_page()/dispatch() and
-  // store.create_draft() at foundation/tenant-workspaces b839f47, run on in-browser synthetic data.
+  // store.create_draft() on main at 8f1c582 (A1-A7 + the C2 brand list), run on in-browser synthetic data.
+  // The WP3 proposal-detail routes are not ported here; the J1 prototype screens cover that journey.
   // It renders the real ui/ templates the same way the server does, including the server's
   // compatibility fallbacks (DEFAULTS for missing partials, built-in LABELS, legacy slot injection),
   // and records every fallback it takes so ui/docs/integration.md can report binding status.
@@ -354,7 +355,10 @@
       "title_required": "أدخل العنوان.",
       "brief_required": "أدخل الموجز.",
       "title_too_long": "الحد الأقصى للعنوان 120 حرفًا.",
-      "brief_too_long": "الحد الأقصى للموجز 3000 حرف."
+      "brief_too_long": "الحد الأقصى للموجز 3000 حرف.",
+      // proposal_view.LABELS status.* (the C2 list's status_label); ui/labels.json overrides them.
+      "status.draft": "مسودة", "status.in_review": "قيد المراجعة",
+      "status.changes_requested": "طُلب تعديل", "status.approved": "معتمد"
     };
     var HEADINGS = { 400: "طلب غير صالح", 403: "طلب غير مسموح", 404: "الصفحة غير موجودة", 503: "المساحة غير متاحة" };
     var MESSAGE = "يمكنك العودة إلى الصفحة الرئيسية.";
@@ -446,7 +450,15 @@
         return render(src, "brand_nav_item", { brand_id: escape(b[0]), name: escape(b[1]), current: b[0] === brand ? "page" : "false" });
       }).join("");
       var rows = d.proposals.filter(function (p) { return p.brand_id === brand; }).sort(function (a, b) { return b.id - a.id; })
-        .map(function (p) { return render(src, "proposal", { title: escape(p.title), brief: escape(p.brief) }); }).join("");
+        .map(function (p) {
+          // proposal_view.scalars(row) of store.proposals() (proposal columns + latest version), plus the C2 extras.
+          var status = p.status || "draft", version = p.version || 0;
+          return render(src, "proposal", {
+            id: escape(p.id), brand_id: escape(p.brand_id), title: escape(p.title), brief: escape(p.brief),
+            status: escape(status), version: escape(version), proposal_id: p.id,
+            status_label: escape(L["status." + status]), detail_url: "/brands/" + brand + "/proposals/" + p.id
+          });
+        }).join("");
       var fields = {
         brand_id: escape(brand), name: escape(brands[brand]),
         proposals: rows || render(src, "proposals_empty", {}),
@@ -498,7 +510,7 @@
         else if (Array.from(v).length > f[2]) errors[f[0]] = f[0] + "_too_long";
       });
       if (Object.keys(errors).length) { var e = new Error("FieldErrors"); e.errors = errors; throw e; }
-      d.proposals.push({ id: d.nextId++, brand_id: brand, title: pyStrip(title), brief: pyStrip(brief) });
+      d.proposals.push({ id: d.nextId++, brand_id: brand, title: pyStrip(title), brief: pyStrip(brief), status: "draft", version: 0 });
     }
 
     // server.Handler.dispatch. opts.deny renders the Host/Origin policy failure (not reachable from a browser here).

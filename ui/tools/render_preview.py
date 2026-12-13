@@ -25,7 +25,7 @@ TPL = UI  # live server templates: ui/{name}.html and ui/labels.json
 LABELS = json.loads((TPL / "labels.json").read_text(encoding="utf-8"))
 CSS_START = "/* inline-css:start"
 CSS_END = "/* inline-css:end */"
-CONTRACT_SHA = "b839f47f8cb9744065e00b8f34bfaee69c61f956"
+CONTRACT_SHA = "8f1c5829511f04fca1ebe4c23d323614f10e206b"  # main after PR #5 (A1-A7 + C2 brand list)
 
 # Bindings the server passes per template at CONTRACT_SHA. F = trusted fragment, S = escaped scalar,
 # K = controlled slug / fixed token / server constant. A template may use a subset (extras are ignored
@@ -39,7 +39,9 @@ CONTRACT: dict[str, dict[str, str]] = {
         "title_value": "S", "brief_value": "S", "title_error": "S", "brief_error": "S",
         "title_invalid": "K", "brief_invalid": "K",
     },
-    "proposal.html": {"title": "S", "brief": "S"},
+    # C2 brand list item (proposal_view.scalars(row) + extras, server.py brand_page on main).
+    "proposal.html": {"id": "K", "brand_id": "K", "title": "S", "brief": "S", "status": "K", "version": "K",
+                      "proposal_id": "K", "status_label": "S", "detail_url": "K"},
     "proposals_empty.html": {},
     "form_errors.html": {"title_error": "S", "brief_error": "S"},
     "error.html": {"status_code": "K", "heading": "K", "message": "K"},
@@ -50,10 +52,13 @@ REQUIRED: dict[str, set[str]] = {
     "card.html": {"brand_id", "name"},
     "brand_nav_item.html": {"brand_id", "name", "current"},
     "brand.html": set(CONTRACT["brand.html"]),
-    "proposal.html": {"title", "brief"},
+    "proposal.html": {"title", "brief", "status", "status_label", "version", "detail_url"},
     "error.html": {"status_code", "message"},
 }
 LABEL_KEYS = {"title_required", "title_too_long", "brief_required", "brief_too_long"}
+# WP3 proposal-detail templates; their bindings and labels are checked by render_wp3.py.
+WP3_TEMPLATES = {"proposal_page.html", "version_item.html", "change_request_item.html", "task_item.html", "task_advance.html",
+                 "notice.html", "actions_submit.html", "actions_review.html", "actions_resubmit.html"}
 
 # Server constants at CONTRACT_SHA (copy owned by server.py today; see integration.md §3).
 PAGE_TITLE_BRANDS = "البراندات"
@@ -65,8 +70,9 @@ BRANDS = {"royal-fit-hub": "Royal Fit Hub", "maktab-almotakhasis": "مكتب ا�
 OTHER_TENANT_BRAND = ("sample-studio", "Synthetic Studio")  # must never appear for the pilot
 PROPOSALS = {
     "royal-fit-hub": [
-        {"title": "حملة العودة للتمرين — January", "brief": "الهدف: رفع مبيعات الحزم.\nالقنوات: Instagram و TikTok.\n<b>ليس وسمًا</b>"},
-        {"title": "إطلاق خط الملابس الرياضية", "brief": "محتوى مع مدربين."},
+        {"id": 2, "title": "حملة العودة للتمرين — January", "brief": "الهدف: رفع مبيعات الحزم.\nالقنوات: Instagram و TikTok.\n<b>ليس وسمًا</b>",
+         "status": "in_review", "version": 1},
+        {"id": 1, "title": "إطلاق خط الملابس الرياضية", "brief": "محتوى مع مدربين.", "status": "draft", "version": 0},
     ],
     "maktab-almotakhasis": [],
 }
@@ -91,7 +97,8 @@ def brand_page(brand: str, title: str = "", brief: str = "", errors: dict[str, s
     messages = {k + "_error": html.escape(LABELS[errors[k]]) if k in errors else "" for k in ("title", "brief")}
     nav = "".join(render("brand_nav_item.html", brand_id=html.escape(k), name=html.escape(n),
                          current="page" if k == brand else "false") for k, n in BRANDS.items())
-    rows = "".join(render("proposal.html", title=html.escape(p["title"]), brief=html.escape(p["brief"]))
+    rows = "".join(render("proposal.html", **{k: html.escape(str(v)) for k, v in dict(p, brand_id=brand).items()}, proposal_id=p["id"],
+                          status_label=html.escape(LABELS["status." + p["status"]]), detail_url=f"/brands/{brand}/proposals/{p['id']}")
                    for p in PROPOSALS[brand])
     body = render("brand.html", brand_id=html.escape(brand), name=html.escape(BRANDS[brand]),
                   proposals=rows or render("proposals_empty.html"),
@@ -136,12 +143,13 @@ def main(out: Path) -> int:
 
     # 1. Templates use only contract bindings, and every binding they need.
     on_disk = {p.name for p in TPL.glob("*.html")}
-    check(on_disk == set(CONTRACT), f"template files == contract set (extra={sorted(on_disk - set(CONTRACT))}, missing={sorted(set(CONTRACT) - on_disk)})")
+    expected = set(CONTRACT) | WP3_TEMPLATES
+    check(on_disk == expected, f"template files == A1-A7 + C2 contract + WP3 set (extra={sorted(on_disk - expected)}, missing={sorted(expected - on_disk)})")
     for name in sorted(on_disk & set(CONTRACT)):
         ids = set(Template((TPL / name).read_text(encoding="utf-8")).get_identifiers())
         check(ids <= set(CONTRACT[name]), f"{name} uses only contract bindings {sorted(CONTRACT[name])} (found {sorted(ids)})")
         check(REQUIRED.get(name, set()) <= ids, f"{name} uses required bindings {sorted(REQUIRED.get(name, set()))}")
-    check(set(LABELS) == LABEL_KEYS and all(isinstance(v, str) for v in LABELS.values()), "labels.json is flat with exactly the four field codes")
+    check(LABEL_KEYS <= set(LABELS) and all(isinstance(v, str) for v in LABELS.values()), "labels.json is flat and has the four field codes (lifecycle keys: render_wp3.py)")
 
     # 2. Inline CSS in sync and free of '$'.
     css = inline_css()
@@ -192,13 +200,13 @@ def main(out: Path) -> int:
         check("<ul></ul>" in body_only[name], f"A3 {name} renders an empty (hidden) brand nav")
 
     # A4 / A5
-    check("لا توجد مسودات بعد" in body_only["brand-empty.html"], "A4 empty state from proposals_empty.html")
+    check("لا توجد مقترحات بعد" in body_only["brand-empty.html"], "A4 empty state from proposals_empty.html")
     nav = body_only["brand-drafts.html"]
     check('href="/brands/royal-fit-hub" aria-current="page"' in nav and 'href="/brands/maktab-almotakhasis" aria-current="false"' in nav, "A5 nav marks the current brand")
     check(OTHER_TENANT_BRAND[1] not in nav, "A5 nav lists only this tenant's brands")
     check("<ul></ul>" in body_only["brands.html"], "A5 brand list page renders no brand nav")
     check('<h1><bdi>Royal Fit Hub</bdi></h1>' in nav, "A5 brand name is the page heading")
-    check('<h3><bdi>' in nav and '<p class="proposal-brief"><bdi>' in nav and 'name="title" type="text" dir="auto"' in nav, "F-09 user text isolated (bdi in blocks, dir=auto in fields)")
+    check(re.search(r'<h3><a href="[^"]+"><bdi>', nav) is not None and '<p class="proposal-brief"><bdi>' in nav and 'name="title" type="text" dir="auto"' in nav, "F-09 user text isolated (bdi in blocks, dir=auto in fields)")
 
     out.mkdir(parents=True, exist_ok=True)
     for name, doc in pages.items():

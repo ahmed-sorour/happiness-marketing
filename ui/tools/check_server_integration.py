@@ -114,7 +114,7 @@ def main(checkout: Path, out: Path, direct: bool = False) -> int:
                 leaked = [m for m in ("royal-fit-hub", "Royal Fit Hub", "maktab-almotakhasis", "مكتب المتخصص", "sample-studio", "Synthetic Studio", "/brands/") if m in body]
                 check(not leaked, f"A3 {name} free of brand data" + (f" (found {leaked})" if leaked else ""))
                 check('class="state"' in body, f"A3 {name} uses ui/error.html (not the server fallback)")
-            check("لا توجد مسودات بعد" in get("/brands/maktab-almotakhasis")[1], "A4 empty state from ui/proposals_empty.html")
+            check("لا توجد مقترحات بعد" in get("/brands/maktab-almotakhasis")[1], "A4 empty state from ui/proposals_empty.html")
             check('aria-current="page"><bdi>Royal Fit Hub' in pages["brand"][1], "A5 nav marks current brand")
         finally:
             proc.terminate()
