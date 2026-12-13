@@ -60,3 +60,35 @@ jobs:
             scans=$(grep -cE '^PASS (desktop|mobile) .*: axe WCAG 2\.2 AA$' "$log")
             (( scans == 2 * ${#fixtures[@]} ))
           done
+
+  wp5-closure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.22.0'
+      - run: npm ci --prefix .github/wp3-browser --ignore-scripts --no-audit --no-fund
+      - run: .github/wp3-browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify combined Python, HTTP and keyboard workflows
+        env:
+          NODE_PATH: ${{ github.workspace }}/.github/wp3-browser/node_modules
+        run: |
+          python ui/tools/check_wp5_server.py . "$RUNNER_TEMP/matrix"
+          python ui/tools/check_wp5_http.py . "$RUNNER_TEMP/served"
+      - name: Verify bilingual browser, accessibility and layout checks
+        env:
+          NODE_PATH: ${{ github.workspace }}/.github/wp3-browser/node_modules
+        run: |
+          axe="$NODE_PATH/axe-core/axe.min.js"
+          test -s "$axe"
+          for suite in served matrix; do
+            node ui/tools/check_wp5_pages.cjs "$RUNNER_TEMP/$suite" "$RUNNER_TEMP/$suite-shots" "$axe"
+            node ui/tools/check_pages.cjs "$RUNNER_TEMP/$suite/ar" "$RUNNER_TEMP/$suite-ar-shots" "$axe"
+          done
