@@ -101,13 +101,15 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError
         return {key: values[0] for key, values in fields.items()}
 
+    def brand_nav(self, brand, brands):
+        return "".join(render("brand_nav_item", brand_id=escape(key), name=escape(name),
+                             current="page" if key == brand else "false")
+                      for key, name in brands.items())
+
     def brand_page(self, db, brand, brands, title="", brief="", errors=None):
         errors = errors or {}
         messages = {key + "_error": escape(LABELS[errors[key]]) if key in errors else ""
                     for key in ("title", "brief")}
-        nav = "".join(render("brand_nav_item", brand_id=escape(key), name=escape(name),
-                             current="page" if key == brand else "false")
-                      for key, name in brands.items())
         rows = "".join(render("proposal", **proposal_view.scalars(row), proposal_id=row["id"],
                               status_label=escape(LABELS["status." + row["status"]]),
                               detail_url=f"/brands/{brand}/proposals/{row['id']}")
@@ -118,7 +120,7 @@ class Handler(BaseHTTPRequestHandler):
                       title_invalid=str("title" in errors).lower(),
                       brief_invalid=str("brief" in errors).lower(),
                       form_errors=render("form_errors", **messages) if errors else "", **messages)
-        self.page(brands[brand], body, 400 if errors else 200, nav)
+        self.page(brands[brand], body, 400 if errors else 200, self.brand_nav(brand, brands))
 
     def wants_json(self):
         return any(part.strip().lower() == "application/json"
@@ -132,7 +134,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def proposal_page(self, db, brand, proposal_id, status=200, feedback=None):
+    def proposal_page(self, db, brand, proposal_id, brands, status=200, feedback=None):
         model = proposal_view.detail(db, brand, proposal_id)
         if model is None:
             return self.error_page(404)
@@ -141,9 +143,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.json_response(dict(feedback, version=current, current_version=current,
                                            status=model["proposal"]["status"]), status)
         body = proposal_view.render_detail(model, feedback or {}, render, LABELS)
-        return self.page(model["proposal"]["title"], body, status)
+        return self.page(model["proposal"]["title"], body, status, self.brand_nav(brand, brands))
 
-    def lifecycle_write(self, db, match):
+    def lifecycle_write(self, db, match, brands):
         brand, proposal_id, version, action, kind = match.groups()
         if not db.execute("SELECT 1 FROM proposal WHERE id=? AND brand_id=?", (proposal_id, brand)).fetchone():
             return self.error_page(404)
@@ -182,7 +184,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Location", f"/brands/{brand}/proposals/{proposal_id}")
             self.end_headers()
             return
-        return self.proposal_page(db, brand, proposal_id, status, feedback)
+        return self.proposal_page(db, brand, proposal_id, brands, status, feedback)
 
     def do_GET(self):
         self.dispatch()
@@ -213,7 +215,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.command == "GET":
                 detail = re.fullmatch(r"/brands/([a-z-]+)/proposals/([1-9][0-9]{0,17})", path)
                 if detail and detail[1] in brands:
-                    return self.proposal_page(db, detail[1], detail[2])
+                    return self.proposal_page(db, detail[1], detail[2], brands)
             if self.command == "POST":
                 route = re.fullmatch(
                     r"/brands/([a-z-]+)/proposals/([1-9][0-9]{0,17})/versions/(0|[1-9][0-9]{0,17})/"
@@ -221,7 +223,7 @@ class Handler(BaseHTTPRequestHandler):
                 if route:
                     if route[1] not in brands:
                         return self.error_page(404)
-                    return self.lifecycle_write(db, route)
+                    return self.lifecycle_write(db, route, brands)
             suffix = "/proposals" if self.command == "POST" else ""
             match = re.fullmatch(r"/brands/([a-z-]+)" + suffix, path)
             if not match or match[1] not in brands:

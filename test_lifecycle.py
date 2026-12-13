@@ -5,6 +5,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 import store
+import proposal_view
 from test_workspace import WorkspaceFixture
 
 
@@ -122,7 +123,7 @@ class LifecycleTest(WorkspaceFixture, TestCase):
         page = self.request(path)
         self.assertIn("Synthetic", page)
         self.assertIn("Revised", page)
-        self.assertIn("fixture-pilot-operator", page)
+        self.assertIn("/tasks/copy/advance", page)
         self.assertEqual(page.count('/advance"'), 4)
         code, body = self.post(2, "request-changes", comment="<unsaved>")
         self.assertEqual(code, 409)
@@ -152,3 +153,48 @@ class LifecycleTest(WorkspaceFixture, TestCase):
         self.assertIn("&lt;keep&gt;", body)
         self.assertIn("/versions/1/request-changes", body)
         self.assertEqual(before, self.state())
+
+    def test_accessible_bindings_and_navigation(self):
+        from server import LABELS, render
+        self.assertEqual(self.post(0, "submit")[0], 200)
+        self.assertEqual(self.post(1, "request-changes", comment="Edit")[0], 200)
+        self.headers.pop("Accept")
+        code, body = self.post(1, "resubmit", title="", brief="<keep>")
+        self.assertEqual(code, 400)
+        self.assertIn('aria-current="page"><bdi>Royal Fit Hub', body)
+        self.assertNotIn('href="/brands/sample-studio"', body)
+
+        def bindings(feedback):
+            captured = {}
+            def capture(name, **fields):
+                captured.setdefault(name, []).append(fields)
+                return render(name, **fields)
+            with store.database(self.path) as db:
+                model = proposal_view.detail(db, "royal-fit-hub", 1)
+                proposal_view.render_detail(model, feedback, capture, LABELS)
+            return captured
+
+        data = bindings({"values": {"title": "", "brief": "<keep>"}, "conflict": "",
+                         "notice": "invalid_fields", "field_errors": {"title": "title_required"}})
+        form = data["actions_resubmit"][0]
+        self.assertEqual([form[k + "_invalid"] for k in ("comment", "title", "brief")],
+                         ["false", "true", "false"])
+        self.assertEqual(form["brief_value"], "&lt;keep&gt;")
+        request = data["change_request_item"][0]
+        self.assertEqual(request["status_label"], LABELS["cr_status.open"])
+        self.assertRegex(request["created_at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertEqual(request["requested_by_label"], LABELS["actor.fixture-pilot-operator"])
+        self.assertEqual(self.post(1, "resubmit", title="Edited", brief="Updated")[0], 303)
+        self.assertEqual(self.post(2, "approve")[0], 303)
+        code, body = self.post(1, "request-changes", comment="<kept>")
+        self.assertEqual(code, 409)
+        self.assertIn('dir="auto" aria-label="' + LABELS["field.comment"] + '">&lt;kept&gt;', body)
+        tasks = bindings({})["task_advance"]
+        self.assertEqual(len(tasks), 4)
+        for task in tasks:
+            self.assertIn(task["kind_label"], task["advance_label"])
+            self.assertEqual(task["next_status"], "in_progress")
+        self.assertEqual(self.post(2, "tasks/copy/advance", status="in_progress")[0], 303)
+        self.assertEqual(bindings({})["task_advance"][0]["next_status"], "done")
+        self.assertEqual(self.post(2, "tasks/copy/advance", status="done")[0], 303)
+        self.assertEqual(len(bindings({})["task_advance"]), 3)
