@@ -69,6 +69,11 @@ class ApplicationTest(unittest.TestCase):
         self.assertEqual(self.request(run)[2]["progress_done"],0)
         with ThreadPoolExecutor(2) as pool:
             list(pool.map(lambda _:director_worker.tick(self.path,"pilot"),range(12)))
+        # Once contention ends, a single worker can finish at most six remaining nodes.
+        for _ in range(6):
+            if self.request(run)[2]["status"] != "running":
+                break
+            director_worker.tick(self.path,"pilot")
         report=self.request(run)[2]
         self.assertEqual(report["status"],"succeeded")
         self.assertEqual(len(report["artifact_rows"]),6)
