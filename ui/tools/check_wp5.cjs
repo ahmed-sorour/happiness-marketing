@@ -28,7 +28,7 @@ let pass = 0; const fails = [];
 function check(ok, msg) { if (ok) { pass++; } else { fails.push(msg); console.log("FAIL " + msg); } }
 
 const VIEWS = ["", "plan", "grant", "run", "graph", "artifacts", "artifacts/copy", "history", "usage", "agents", "states"];
-const SCENARIOS = ["preview", "authorized", "running", "retrying", "succeeded", "partial", "cancelled", "expired", "stale"];
+const SCENARIOS = ["preview", "authorized", "running", "retrying", "succeeded", "partial", "cancelled", "expired", "stale", "budget"];
 const WIDTHS = { desktop: { width: 1280, height: 900 }, mobile: { width: 390, height: 844 } };
 
 (async () => {
@@ -107,8 +107,21 @@ const WIDTHS = { desktop: { width: 1280, height: 900 }, mobile: { width: 390, he
     check(!(await page.innerText("main")).includes(I.en["use.partial"]), `${wname} usage: estimate with all usage reported is not labelled partial`);
     await open("partial", "en", "history");
     check((await page.$$eval("thead th", h => h.length)) === 5 && !(await page.$("#hist-node")), `${wname} audit: five columns, no correlation reference, no client-only filter`);
-    for (let i = 0; i < 10 && await page.$("#hist-more"); i++) await page.click("#hist-more");
-    check(!!(await page.$("#hist-end")), `${wname} audit: older pages load until the start is reached`);
+    const actors = await page.$$eval("tbody tr", rows => rows.map(r => [r.cells[3].innerText, r.cells[2].innerText]));
+    check(actors.some(([w, a]) => w === "Authorized the plan" || a.includes("Pilot operator")) && actors.filter(([w]) => /attempt/i.test(w)).every(([, a]) => a.includes("System (local worker)")), `${wname} audit: human decisions and worker actions have distinct actors`);
+    const firstSeq = await page.$eval("tbody tr td", e => e.textContent);
+    check(firstSeq === "1" && !(await page.$("#hist-prev")) && !!(await page.$("#hist-next")), `${wname} audit: oldest first from ordinal 1, next link only`);
+    const seen = [];
+    for (let i = 0; i < 10; i++) {
+      seen.push(...await page.$$eval("tbody tr td:first-child", c => c.map(x => +x.textContent)));
+      if (!(await page.$("#hist-next"))) break;
+      await page.focus("#hist-next"); await page.keyboard.press("Enter");
+    }
+    const total = await page.evaluate(() => HM_WP5_APP.sim().inspect().events.length);
+    check(seen.length === total && seen.every((v, i) => v === i + 1), `${wname} audit: pages are contiguous with no gaps or duplicates (${seen.length}/${total})`);
+    check(!!(await page.$("#hist-end")) && !!(await page.$("#hist-start")) && await page.evaluate(() => document.activeElement.id === "hist-range"), `${wname} audit: last page says caught up, offers the start, focus on the page range`);
+    await page.click("#hist-prev");
+    check((await page.$eval("tbody tr td", e => +e.textContent)) === Math.max(1, seen.length - (seen.length % 12 || 12) - 11), `${wname} audit: previous goes back one page`);
     for (const [sc, want] of [["running", "running"], ["succeeded", "succeeded"], ["partial", "failed"], ["cancelled", "cancelled"], ["expired", "cancelled"]]) {
       await open(sc, "en", "run");
       const st = await page.$eval(".card .chip[data-token]", e => e.dataset.token);
@@ -119,6 +132,12 @@ const WIDTHS = { desktop: { width: 1280, height: 900 }, mobile: { width: 390, he
     check(nodeStates.design === "failed" && nodeStates.video === "skipped" && nodeStates.voice === "succeeded", `${wname} partial: design failed, video skipped, voice succeeded (${JSON.stringify(nodeStates)})`);
     check((await page.innerText('tr[data-node="video"]')).includes(I.en["run.blocked_by"].replace("{step}", I.en["node.design"])), `${wname} partial: skipped step names its failed prerequisite`);
     check((await page.innerText("#run-alert")).includes(I.en["run.rerun.go"]), `${wname} partial: rerun means a new plan, not a retry`);
+    await open("budget", "en", "run");
+    check((await page.innerText("#run-alert")).includes(I.en["run.failed.budget"].replace("{step}", I.en["node.brief"]).slice(0, 40)) && (await page.innerText('tr[data-node="brief"]')).includes(I.en["ev.deny.budget"]), `${wname} budget: refused step shows the budget reason without an attempt`);
+    check((await page.innerText('tr[data-node="voice"]')).includes(I.en["run.blocked_by"].replace("{step}", I.en["node.brief"])), `${wname} budget: dependents name the refused step`);
+    await open("running", "en", "grant"); await page.click("#revoke");
+    check((await page.innerText("#confirm")).includes(I.en["grant.revoke.running"].replace("{id}", "9")), `${wname} revoke while running: dialog says the run stops too`);
+    await page.keyboard.press("Escape");
     await open("expired", "en", "run");
     check((await page.innerText("main")).includes(I.en["run.closed.expired"]), `${wname} expired: closure reason explained`);
     await open("retrying", "ar", "graph");

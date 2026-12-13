@@ -11,7 +11,7 @@
   var state = {
     lang: params.get("lang") || stored("hm-wp5-lang", "ar"),
     scenario: params.get("s") || stored("hm-wp5-scenario", "running"),
-    histLimit: 12, authError: false, ceilErr: false, ceilDraft: null
+    histCursor: 0, authError: false, ceilErr: false, ceilDraft: null
   };
   if (!I[state.lang]) state.lang = "ar";
   if (!W.SCENARIOS[state.scenario]) state.scenario = "running";
@@ -220,7 +220,8 @@
     if (r.status === "cancelled") { var why = closeReason(d) || "cancelled"; return '<div class="alert" data-tone="warning" role="status"><div><p><strong>' + t("run.closed." + why) + "</strong> " + t("run.closed.after") + "</p>" + rerun + "</div></div>"; }
     if (r.status === "failed") {
       var f = d.nodes.filter(function (n) { return n.status === "failed"; })[0];
-      return '<div class="alert" data-tone="danger" role="status"><div><p><strong>' + t("run.failed") + "</strong> " + (f.generation ? t("run.failed.detail", { step: nodeName(f.name), n: f.generation }) : "") + "</p>" + rerun + "</div></div>";
+      var detail = f.generation ? t("run.failed.detail", { step: nodeName(f.name), n: f.generation }) : t("run.failed.budget", { step: nodeName(f.name) });
+      return '<div class="alert" data-tone="danger" role="status"><div><p><strong>' + t("run.failed") + "</strong> " + detail + "</p>" + rerun + "</div></div>";
     }
     if (r.status === "succeeded") return '<div class="alert" data-tone="success" role="status"><p><strong>' + t("run.succeeded") + "</strong> " + t("run.closed.after") + "</p></div>";
     var rw = d.nodes.filter(function (n) { return n.status === "retry_wait"; })[0];
@@ -237,6 +238,7 @@
       var a = lastAttempt(d, n.name), route = W.ROUTES[n.name];
       var last = a ? chip(a.status, "as." + a.status) + (a.status === "running" ? '<span class="cell-sub">' + t("run.lease_until") + " " + time(a.deadline) + "</span>" : "") +
         (n.status === "retry_wait" ? '<span class="cell-sub">' + t("run.next_try") + " " + time(n.available) + "</span>" : "") : "—";
+      if (n.status === "failed" && !a) last = chip("denied", "ev.deny.budget");
       if (n.status === "skipped") { var fa = failedAncestor(d, n.name); if (fa) last = '<span class="small">' + t("run.blocked_by", { step: nodeName(fa) }) + "</span>"; }
       var name = arts[n.name] ? '<a href="#/artifacts/' + n.name + '">' + nodeName(n.name) + "</a>" : nodeName(n.name);
       return '<tr data-node="' + n.name + '"><th scope="row">' + name + "</th><td>" + t("role." + route.role) + "</td><td>" + chip(n.status, "ns." + n.status) + "</td>" +
@@ -345,19 +347,26 @@
       '<p><button type="button" class="btn btn-sm" id="copy-digest" data-digest="' + esc(a.digest) + '">' + t("art.copy") + '</button></p><p><a href="#/artifacts">' + t("art.back") + "</a></p></aside></div>";
   }
 
+  // Audit pages mirror Director.inspect(run, cursor, limit): ordinals ascend from 1, a page is seq > cursor,
+  // next_cursor is the last ordinal shown, and "previous" is max(0, cursor - limit) because ordinals are contiguous.
+  var HIST_LIMIT = 12;
   function viewHistory() {
-    var d = data(), evs = (d ? d.events : sim.events).slice();
+    var d = data(), all = d ? d.events : sim.events;
     var crumbs = [[t("hist.title")]];
-    if (!evs.length) return header("hist.title", "hist.lead", crumbs) + stateBlock("pending", "≡", "hist.empty", "run.none.body");
-    var total = evs.length;
-    evs = evs.reverse().slice(0, state.histLimit);
-    var rows = evs.map(function (e) {
-      return '<tr><td class="num">' + e.seq + "</td><td>" + time(e.at) + "</td><td>" + bdi(t("actor." + e.actor)) + "</td><td>" + eventLabel(e) + "</td><td>" +
+    if (!all.length) return header("hist.title", "hist.lead", crumbs) + stateBlock("pending", "≡", "hist.empty", "run.none.body");
+    var cursor = state.histCursor, page = all.filter(function (e) { return e.seq > cursor; }).slice(0, HIST_LIMIT);
+    var next = page.length ? page[page.length - 1].seq : cursor, more = all.some(function (e) { return e.seq > next; });
+    var rows = page.map(function (e) {
+      return '<tr><td class="num" data-label="' + t("hist.col.seq") + '">' + e.seq + '</td><td data-label="' + t("hist.col.at") + '">' + time(e.at) + '</td><td data-label="' + t("hist.col.actor") + '">' + bdi(t("actor." + e.actor)) + '</td><td class="audit-what" data-label="' + t("hist.col.what") + '">' + eventLabel(e) + '</td><td data-label="' + t("hist.col.step") + '">' +
         (e.node ? nodeName(e.node) + (e.generation ? '<span class="cell-sub">' + t("run.attempt.v", { g: e.generation, n: W.POLICY.attempts }) + "</span>" : "") : "—") + "</td></tr>";
     }).join("");
-    return header("hist.title", "hist.lead", crumbs) + '<div class="section"></div>' +
-      region(t("hist.title"), '<table class="table"><thead><tr><th scope="col">' + t("hist.col.seq") + '</th><th scope="col">' + t("hist.col.at") + '</th><th scope="col">' + t("hist.col.actor") + '</th><th scope="col">' + t("hist.col.what") + '</th><th scope="col">' + t("hist.col.step") + "</th></tr></thead><tbody>" + rows + "</tbody></table>") +
-      (total > state.histLimit ? '<p class="section"><button type="button" class="btn" id="hist-more">' + t("hist.more") + "</button></p>" : '<p class="section small muted" id="hist-end">' + t("hist.caught_up") + "</p>");
+    var range = page.length ? t("hist.range", { a: page[0].seq, b: next }) : t("hist.caught_up");
+    var pager = '<nav class="pager section" aria-label="' + t("hist.pages") + '">' +
+      (cursor > 0 ? '<a class="btn btn-sm btn-ghost" id="hist-start" href="#/history" data-cursor="0">' + t("hist.start") + "</a>" +
+        '<a class="btn btn-sm" id="hist-prev" href="#/history" data-cursor="' + Math.max(0, cursor - HIST_LIMIT) + '">' + t("hist.prev") + "</a>" : "") +
+      (more ? '<a class="btn btn-sm" id="hist-next" href="#/history" data-cursor="' + next + '">' + t("hist.next") + "</a>" : '<span class="small muted" id="hist-end">' + t("hist.caught_up") + "</span>") + "</nav>";
+    return header("hist.title", "hist.lead", crumbs) + '<p class="small muted num section" id="hist-range" tabindex="-1">' + range + "</p>" +
+      region(t("hist.title"), '<table class="table audit-table"><thead><tr><th scope="col">' + t("hist.col.seq") + '</th><th scope="col">' + t("hist.col.at") + '</th><th scope="col">' + t("hist.col.actor") + '</th><th scope="col">' + t("hist.col.what") + '</th><th scope="col">' + t("hist.col.step") + "</th></tr></thead><tbody>" + rows + "</tbody></table>") + pager;
   }
 
   function viewUsage() {
@@ -451,7 +460,7 @@
   }
   function setScenario(s) {
     state.scenario = s; store("hm-wp5-scenario", s); sim = W.SCENARIOS[s](); lastRunStatus = sim.run ? sim.run.status : null;
-    state.authError = false; state.ceilErr = false; state.ceilDraft = null; state.histLimit = 12; render();
+    state.authError = false; state.ceilErr = false; state.ceilDraft = null; state.histCursor = 0; render();
   }
 
   document.addEventListener("click", function (e) {
@@ -464,7 +473,7 @@
     if (b.closest("#sidenav") && b.tagName === "A") { var nv = document.getElementById("sidenav"); nv.dataset.open = "false"; document.getElementById("nav-toggle").setAttribute("aria-expanded", "false"); }
     if (b.id === "start") { sim.tick(5).start(); toast(t("toast.started", { id: sim.run.id })); lastRunStatus = "running"; location.hash = "#/run"; return; }
     if (b.id === "revoke") {
-      confirmDialog(t("grant.revoke") + "?", t("auth.single"), t("run.cancel.keep"), t("grant.revoke"), function () { sim.tick(1).revoke(); toast(t("toast.revoked", { id: sim.grant.grant_id })); render(); });
+      confirmDialog(t("grant.revoke") + "?", sim.run && sim.run.status === "running" ? t("grant.revoke.running", { id: sim.run.id }) : t("auth.single"), t("run.cancel.keep"), t("grant.revoke"), function () { sim.tick(1).revoke(); toast(t("toast.revoked", { id: sim.grant.grant_id })); render(); });
       return;
     }
     if (b.id === "cancel-run") {
@@ -478,7 +487,7 @@
     }
     if (b.id === "proto-reset") { setScenario(state.scenario); return; }
     if (b.id === "reload-plan") { sim.refusal = null; render({ focus: "page-title" }); return; }
-    if (b.id === "hist-more") { state.histLimit += 12; render(); return; }
+    if (b.dataset.cursor != null && b.closest(".pager")) { e.preventDefault(); state.histCursor = parseInt(b.dataset.cursor, 10); render({ focus: "hist-range" }); return; }
     if (b.id === "copy-digest") {
       var dg = b.dataset.digest;
       (navigator.clipboard ? navigator.clipboard.writeText(dg) : Promise.reject()).then(function () { toast(t("art.copied")); }, function () { toast(dg); });

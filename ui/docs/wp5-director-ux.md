@@ -21,7 +21,7 @@
 ```bash
 python3 -m http.server -d ui 8766
 ```
-Open `http://localhost:8766/prototype/wp5/?s=retrying&lang=ar#/run`. Scenarios: `preview authorized running retrying succeeded partial cancelled expired stale`. Language: `ar` (default, RTL) or `en`.
+Open `http://localhost:8766/prototype/wp5/?s=retrying&lang=ar#/run`. Scenarios: `preview authorized running retrying succeeded partial cancelled expired stale budget`. Language: `ar` (default, RTL) or `en`.
 
 ## 1. Principles
 
@@ -42,7 +42,7 @@ Open `http://localhost:8766/prototype/wp5/?s=retrying&lang=ar#/run`. Scenarios: 
 | 4 | Dependency graph | `#/graph` | node rows (`dependency_labels`) | A layered DAG. It runs horizontally and mirrored in RTL, and vertically up to 599px. `role=img` with a text summary, a legend, and a dependency table. See F10. |
 | 5 | Run and task monitoring | `#/run` | `director_run` header and node list | Status, progress, the times, the next activity, and cancel with confirmation. Per node: state, attempt n/3, last result, lease deadline, next attempt time, WP3 task, and "skipped because X failed". |
 | 6 | Artifact inspection | `#/artifacts`, `#/artifacts/{node}` | artifacts | A "not published" warning. Escaped text with `dir=auto`. Raw canonical JSON showing `synthetic: true`. Format, attempt, task, inputs and digest (copyable). Accepted artifacts stay visible in a failed run. |
-| 7 | History and audit | `#/history` | audit page | Newest first. Ordinal, UTC time, actor display name, localized event, step and attempt. "Show older events" until "No older events". No correlation tokens. See F4. |
+| 7 | History and audit | `#/history` | audit page | Oldest first, as `inspect()` pages. Ordinal, UTC time, actor (human or local worker), localized event, step and attempt. Start, previous and next links. Rows stack on phones. No correlation tokens. |
 | 8 | Failure, retry, cancellation | `#/run` alert, `#/states` | node list, refusals | Covers retry wait, exhausted attempts with transitive skips, cancel, revoke, expiry and stale preview (409, focused alert). The gallery adds loading, empty, denied, not found, unavailable, lost response, invalid graph and conflict. |
 | 9 | Token usage and estimated cost | `#/usage` | usage | The estimate (partial when needed), actual `$0`, and ceiling use split into settled charges, active reservations and the unknown-attempt count. A per-attempt table. The formula and tariff. |
 | 10 | Synthetic-mode indicators | every view | — | Banner (`aside`, labelled), chip with adapter id, page note, and artifact chip. The raw JSON shows `synthetic: true`. |
@@ -69,6 +69,8 @@ Each node state has a label and a tone:
 The labels live in `ui/prototype/wp5/i18n.js`, 354 keys in each language. When wiring is approved they move into `ui/labels.json`, following the C9 pattern.
 
 ## 4. Binding findings on Draft #10 (`9731ae0`)
+
+> **Superseded by [`wp5-binding-agreement.md`](wp5-binding-agreement.md)** for #10 at `decc560`. F4 is withdrawn: the merged ascending cursor is kept, with start, previous and next links. The other findings are folded into the agreement.
 
 Templates are flat `string.Template` files: they cannot branch, loop or format. Every condition, list, label and number below must therefore arrive pre-rendered from the presenter, or as a server-rendered partial.
 
@@ -99,9 +101,9 @@ python3 -m http.server -d ui 8766
 node ui/tools/check_wp5.cjs http://localhost:8766 /tmp/wp5-shots path/to/axe.min.js
 ```
 
-**Result: 3656 passed, 0 failed** (the same on three consecutive runs). It covers:
-- **Every view:** 11 views × 9 scenarios × ar/en × 1280 and 390 px. Each has no console errors, no external requests, and one `h1` at the reading start. `lang`/`dir` are correct, the synthetic banner and chip are present, there is no horizontal overflow, and no `undefined`, `NaN` or `{placeholders}` appear.
-- **Content rules:** estimate and actual are labelled, with actual `$0`. Unknown usage is never shown as 0. The partial estimate is labelled. Run and node states match the simulator. Skipped steps name their failed prerequisite. Terminal runs offer a new plan, not a retry. The audit has five columns and pages to the end.
+**Result: 4052 passed, 0 failed** (the same on three consecutive runs). It covers:
+- **Every view:** 11 views × 10 scenarios × ar/en × 1280 and 390 px. Each has no console errors, no external requests, and one `h1` at the reading start. `lang`/`dir` are correct, the synthetic banner and chip are present, there is no horizontal overflow, and no `undefined`, `NaN` or `{placeholders}` appear.
+- **Content rules:** estimate and actual are labelled, with actual `$0`. Unknown usage is never shown as 0. The partial estimate is labelled. Run and node states match the simulator. Skipped steps name their failed prerequisite. Terminal runs offer a new plan, not a retry. The audit pages are oldest first, contiguous, with start, previous and next. Human and worker actors are distinct. Budget denial shows its reason without an attempt.
 - **Graph:** an `img` with a text alternative, 6 nodes and 8 edges. No overlapping nodes in either language. Vertical on mobile.
 - **Keyboard flows:**
   - An unconfirmed authorization focuses the checkbox.

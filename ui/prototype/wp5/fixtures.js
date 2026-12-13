@@ -83,8 +83,12 @@
     this.artifacts = []; this.events = []; this.revoked = null; this.preview = preview();
     this.refusal = null;
   }
+  var WORKER = "local-worker", WORKER_OPS = ["claim", "settle", "retry", "deny", "discard", "finish"], HUMAN_CLOSE = ["cancelled", "revoked"];
   Sim.prototype.event = function (operation, reason, node, generation) {
-    this.events.push({ seq: this.events.length + 1, actor: ACTOR, run: this.run ? this.run.id : null,
+    // Proposed in the WP5 agreement: the local worker runs under its own system identity, so automatic
+    // execution (claim, settle, retry, deny, discard, finish, expiry closes) is told apart from human decisions.
+    var human = WORKER_OPS.indexOf(operation) < 0 && !(operation === "close" && HUMAN_CLOSE.indexOf(reason) < 0);
+    this.events.push({ seq: this.events.length + 1, actor: human ? ACTOR : WORKER, run: this.run ? this.run.id : null,
       node: node || null, generation: generation || null, operation: operation, reason: reason, at: this.now,
       correlation: fakeHex("evt:" + this.events.length + operation + reason, 64) });
   };
@@ -249,6 +253,12 @@
       var s = new Sim().tick(600).authorize().tick(40).start();
       done(s, ["analyst"]); s.tick(3600).step("success");                    // grant expired before the next claim
       return s.tick(5);
+    },
+    budget: function () {
+      // Ceiling below what the plan needs: brief is refused at claim (deny:budget, no attempt row), dependents skipped.
+      var s = new Sim().tick(600); s.preview = preview(600); s.authorize().tick(40).start();
+      s.tick(2).step("success"); s.tick(2).step("success");
+      return s.tick(10);
     },
     stale: function () { var s = new Sim().tick(600); s.refusal = { status: 409, reason: "stale_preview" }; return s; }
   };

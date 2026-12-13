@@ -16,7 +16,7 @@ window.HM_WP5_I18N = {
     "proto.step": "تقدّم خطوة واحدة (عامل محلي)", "proto.reset": "إعادة السيناريو",
     "sc.preview": "معاينة قبل التفويض", "sc.authorized": "مفوَّض ولم يبدأ", "sc.running": "قيد التشغيل",
     "sc.retrying": "إعادة محاولة", "sc.succeeded": "اكتمل بنجاح", "sc.partial": "فشل جزئي",
-    "sc.cancelled": "أُلغي يدويًا", "sc.expired": "انتهت صلاحية التفويض", "sc.stale": "خطة قديمة (409)",
+    "sc.cancelled": "أُلغي يدويًا", "sc.expired": "انتهت صلاحية التفويض", "sc.stale": "خطة قديمة (409)", "sc.budget": "سقف غير كافٍ",
 
     "ov.lead": "حملة واحدة معتمدة، وخطة تنفيذ محلية تجريبية. لا يبدأ أي عمل إلا بتفويض صريح منك.",
     "ov.proposal": "المقترح المعتمد", "ov.next": "الخطوة التالية", "ov.runcard": "التشغيل الحالي",
@@ -60,7 +60,10 @@ window.HM_WP5_I18N = {
     "run.rerun.go": "حضّر خطة جديدة", "run.next_try": "المحاولة التالية",
     "use.settled": "محتسب من محاولات انتهت", "use.active": "حجوزات المحاولات الجارية", "use.unknown_n": "محاولات لم تُبلغ عن استهلاكها", "grant.issued": "صدر في",
     "use.partial": "تقدير جزئي", "use.partial.note": "لا يشمل التقدير المحاولات التي استهلاكها غير معروف.",
-    "hist.caught_up": "لا أحداث أقدم.",
+    "hist.caught_up": "وصلت إلى آخر حدث مسجَّل حتى الآن.", "hist.range": "الأحداث من {a} إلى {b}", "hist.pages": "صفحات السجل",
+    "hist.start": "من البداية", "hist.prev": "الأحداث السابقة", "hist.next": "الأحداث التالية",
+    "run.failed.budget": "رُفضت «{step}» قبل أن تبدأ لأن سقف الرموز لا يكفي، فتخطّيت الخطوات التي تعتمد عليها.",
+    "grant.revoke.running": "سيتوقف التشغيل #{id} أيضًا. تبقى المخرجات المقبولة والاستهلاك المسجّل كما هي.",
     "st.lost.title": "لم نتأكد من نتيجة طلبك", "st.lost.body": "ربما حُفظ. تحقّق من الإيصال، أو أعد إرسال الطلب نفسه؛ لن يُنفَّذ مرتين.", "st.lost.check": "تحقّق من الإيصال",
 
     "run.title": "متابعة التشغيل", "run.n": "تشغيل #{id}", "run.progress": "{d} من {n} خطوات انتهت",
@@ -92,11 +95,11 @@ window.HM_WP5_I18N = {
     "art.missing": "لا يوجد مخرج لهذه الخطوة.", "art.back": "كل المخرجات", "art.copy": "نسخ البصمة", "art.copied": "نُسخت البصمة.",
     "art.text": "النص", "art.synthetic": "تجريبي", "art.yes": "نعم",
 
-    "hist.title": "السجل والتدقيق", "hist.lead": "كل ما حدث، بالترتيب، كما سُجّل. السجل لا يُعدَّل ولا يُحذف.",
+    "hist.title": "السجل والتدقيق", "hist.lead": "كل ما حدث، من الأقدم إلى الأحدث، كما سُجّل. السجل لا يُعدَّل ولا يُحذف.",
     "hist.col.seq": "#", "hist.col.at": "الوقت (UTC)", "hist.col.actor": "المنفّذ", "hist.col.what": "الحدث",
     "hist.col.step": "الخطوة", 
-    "hist.more": "عرض أحداث أقدم", "hist.empty": "لا أحداث بعد.",
-    "hist.system": "النظام (عامل محلي)",
+    "hist.empty": "لا أحداث بعد.",
+    
 
     "use.title": "الاستهلاك والتكلفة التقديرية", "use.lead": "رموز محاكاة وتكلفة تقديرية بتعرفة خيالية. لا يوجد إنفاق فعلي.",
     "use.estimate": "التكلفة التقديرية", "use.actual": "الإنفاق الفعلي", "use.ceiling": "استهلاك السقف",
@@ -155,7 +158,7 @@ window.HM_WP5_I18N = {
     "ev.finish.succeeded": "اكتمل التشغيل", "ev.finish.failed": "انتهى التشغيل بفشل",
     "ev.unknown": "حدث: {op} / {reason}",
     "prov.estimate": "تقدير", "prov.actual": "فعلي",
-    "actor.fixture-pilot-operator": "مشغّل التجربة (بيانات تجريبية)",
+    "actor.fixture-pilot-operator": "مشغّل التجربة (بيانات تجريبية)", "actor.local-worker": "النظام (عامل محلي)",
     "toast.authorized": "فُوِّضت الخطة. التفويض #{id}.", "toast.started": "بدأ التشغيل #{id}.",
     "toast.cancelled": "أُلغي التشغيل #{id}.", "toast.revoked": "سُحب التفويض #{id}.", "toast.step": "تقدّم العامل المحلي خطوة.",
     "toast.nostep": "لا توجد خطوة جاهزة الآن.",
@@ -177,7 +180,7 @@ window.HM_WP5_I18N = {
     "proto.step": "Advance one step (local worker)", "proto.reset": "Reset scenario",
     "sc.preview": "Preview before authorization", "sc.authorized": "Authorized, not started", "sc.running": "Running",
     "sc.retrying": "Retrying", "sc.succeeded": "Succeeded", "sc.partial": "Partial failure",
-    "sc.cancelled": "Cancelled by you", "sc.expired": "Authorization expired", "sc.stale": "Stale plan (409)",
+    "sc.cancelled": "Cancelled by you", "sc.expired": "Authorization expired", "sc.stale": "Stale plan (409)", "sc.budget": "Ceiling too low",
 
     "ov.lead": "One approved campaign and a local synthetic execution plan. No work starts without your explicit authorization.",
     "ov.proposal": "Approved proposal", "ov.next": "Next step", "ov.runcard": "Current run",
@@ -221,7 +224,10 @@ window.HM_WP5_I18N = {
     "run.rerun.go": "Prepare a new plan", "run.next_try": "Next attempt",
     "use.settled": "Charged by finished attempts", "use.active": "Reserved by running attempts", "use.unknown_n": "Attempts with unreported usage", "grant.issued": "Issued at",
     "use.partial": "Partial estimate", "use.partial.note": "The estimate leaves out attempts whose usage is unknown.",
-    "hist.caught_up": "No older events.",
+    "hist.caught_up": "You've reached the latest recorded event.", "hist.range": "Events {a} to {b}", "hist.pages": "Log pages",
+    "hist.start": "Back to the start", "hist.prev": "Previous events", "hist.next": "Next events",
+    "run.failed.budget": "“{step}” was refused before it started because the token ceiling is too low, so the steps that depend on it were skipped.",
+    "grant.revoke.running": "Run #{id} will stop too. Accepted artifacts and recorded usage stay as they are.",
     "st.lost.title": "We couldn't confirm your request", "st.lost.body": "It may have been saved. Check the receipt, or send the same request again; it won't run twice.", "st.lost.check": "Check the receipt",
 
     "run.title": "Run monitor", "run.n": "Run #{id}", "run.progress": "{d} of {n} steps finished",
@@ -253,11 +259,11 @@ window.HM_WP5_I18N = {
     "art.missing": "This step has no output.", "art.back": "All outputs", "art.copy": "Copy fingerprint", "art.copied": "Fingerprint copied.",
     "art.text": "Text", "art.synthetic": "Synthetic", "art.yes": "Yes",
 
-    "hist.title": "History & audit", "hist.lead": "Everything that happened, in order, as recorded. The log cannot be edited or deleted.",
+    "hist.title": "History & audit", "hist.lead": "Everything that happened, oldest first, as recorded. The log cannot be edited or deleted.",
     "hist.col.seq": "#", "hist.col.at": "Time (UTC)", "hist.col.actor": "Actor", "hist.col.what": "Event",
     "hist.col.step": "Step", 
-    "hist.more": "Show older events", "hist.empty": "No events yet.",
-    "hist.system": "System (local worker)",
+    "hist.empty": "No events yet.",
+    
 
     "use.title": "Usage & estimated cost", "use.lead": "Simulated tokens and an estimate at a fictional tariff. There is no real spend.",
     "use.estimate": "Estimated cost", "use.actual": "Actual spend", "use.ceiling": "Ceiling use",
@@ -316,7 +322,7 @@ window.HM_WP5_I18N = {
     "ev.finish.succeeded": "Run succeeded", "ev.finish.failed": "Run finished with failure",
     "ev.unknown": "Event: {op} / {reason}",
     "prov.estimate": "Estimate", "prov.actual": "Actual",
-    "actor.fixture-pilot-operator": "Pilot operator (synthetic)",
+    "actor.fixture-pilot-operator": "Pilot operator (synthetic)", "actor.local-worker": "System (local worker)",
     "toast.authorized": "Plan authorized. Authorization #{id}.", "toast.started": "Run #{id} started.",
     "toast.cancelled": "Run #{id} cancelled.", "toast.revoked": "Authorization #{id} revoked.", "toast.step": "The local worker advanced one step.",
     "toast.nostep": "No step is ready right now.",
