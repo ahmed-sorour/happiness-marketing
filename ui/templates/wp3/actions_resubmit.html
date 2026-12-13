@@ -4,13 +4,13 @@
 <form method="post" action="$action_base/resubmit" class="stack" novalidate>
   <div class="field">
     <label for="title">العنوان <span class="required" aria-hidden="true">*</span></label>
-    <input id="title" name="title" type="text" dir="auto" required maxlength="120" value="$title_value" aria-describedby="title-error title-hint">
+    <input id="title" name="title" type="text" dir="auto" required maxlength="120" value="$title_value" aria-invalid="$title_invalid" aria-describedby="title-error title-hint">
     <span id="title-hint" class="hint">من 1 إلى 120 حرفًا.</span>
     <span id="title-error" class="error">$title_error</span>
   </div>
   <div class="field">
     <label for="brief">الموجز <span class="required" aria-hidden="true">*</span></label>
-    <textarea id="brief" name="brief" dir="auto" required maxlength="3000" aria-describedby="brief-error brief-hint">$brief_value</textarea>
+    <textarea id="brief" name="brief" dir="auto" required maxlength="3000" aria-invalid="$brief_invalid" aria-describedby="brief-error brief-hint">$brief_value</textarea>
     <span id="brief-hint" class="hint">حتى 3000 حرف.</span>
     <span id="brief-error" class="error">$brief_error</span>
   </div>

@@ -20,5 +20,19 @@
  "conflict.invalid_transition": "لم يعد هذا الإجراء متاحًا بحالة المقترح الحالية.",
  "failure": "لم يُحفظ الإجراء.",
  "retry": "أعد المحاولة",
- "invalid_fields": "لم يُرسل. صحّح الحقل المشار إليه."
+ "invalid_fields": "لم يُرسل. صحّح الحقل المشار إليه.",
+ "field.comment": "سبب طلب التعديل",
+ "field.title": "العنوان",
+ "field.brief": "الموجز",
+ "cr_status.open": "طلب مفتوح",
+ "cr_status.resolved": "تمت المعالجة",
+ "action.submit": "إرسال للمراجعة",
+ "action.approve": "اعتماد النسخة {version}",
+ "action.request-changes": "طلب تعديل",
+ "action.resubmit": "إرسال النسخة الجديدة",
+ "advance.in_progress": "ابدأ {kind}",
+ "advance.done": "أكمل {kind}",
+ "advance.retry": "أعد محاولة تحديث {kind}",
+ "actor.fixture-pilot-operator": "مشغّل التجربة (بيانات تجريبية)",
+ "actor.fixture-sample-operator": "مشغّل العينة (بيانات تجريبية)"
 }

@@ -2,31 +2,34 @@
 
 Owner: Claude (ui/). Counterpart: Codex (server, store, contract). Final decision: Ahmed.
 
-## 0. Status: aligned to canonical C1–C8 @ `31aca225aafa461f006563990ea1b843132f4c94`
-Codex published the canonical bindings in `docs/FRONTEND_CONTRACTS.md` ("C1–C8 proposal reads and browser writes") on draft PR #5. The staged templates in `ui/templates/wp3/` now use those names and bindings: `proposal_page`, `proposal`, `version_item`, `change_request_item`, `task_item`, `notice`, `actions_{submit,review,resubmit}`, plus `labels.json` (the live field codes + every backend lifecycle label, overridden with the UI wording).
-Verified by `tools/check_wp3_server.py` against a copy of PR #5 @ `31aca22` with these templates overlaid: the server suite passes (14 tests) and one synthetic proposal goes through draft → submit → 400 → request changes → 409 invalid → 400 resubmit → resubmit → 409 stale → approve → approval retry → task advance → 409 task step → unknown 404, every page rendered by the staged templates (no backend defaults) — 28/28, and 143/143 browser checks on the served pages.
+## 0. Status: aligned to C1–C8 + the M1–M7/C9 wiring agreement @ `6a7116649a54120809be19343f3f9a0b54c113ca`
+Codex published the canonical bindings in `docs/FRONTEND_CONTRACTS.md` ("C1–C8 proposal reads and browser writes") on draft PR #5 at `31aca22`, then the "Frontend wiring agreement for M1–M7 and C9" at `6a71166`. The staged templates in `ui/templates/wp3/` use those names and bindings: `proposal_page`, `proposal`, `version_item`, `change_request_item`, `task_item`, `task_advance`, `notice`, `actions_{submit,review,resubmit}`, plus `labels.json` (the live field codes + every backend label, overridden with the UI wording).
+Verified by `tools/check_wp3_server.py` against a copy of PR #5 @ `6a71166` with these templates overlaid: the server suite passes and one synthetic proposal goes through draft → submit → 400 → request changes → 409 invalid → 400 resubmit → resubmit → 409 stale → approve → approval retry → task advance → 409 task step → unknown 404, every page rendered by the staged templates (no backend defaults) — 35/35, and 143/143 browser checks on the served pages.
 
-| Item | Canonical binding (31aca22) | Staged template | Status |
+| Item | Canonical binding | Staged template | Status |
 |---|---|---|---|
-| C1 detail | `proposal_page`: status, status_label, version, version_count, brief, versions, change_requests, approval_id/approved_version/approver/approved_at (`""` when not approved), tasks, actions, notice | all used; title is the page `h1` | Match. Absent parts arrive as `""`, so empty notes, the approval block and the pending-tasks state are shown or hidden by CSS on `data-status` / `:empty` instead of extra templates |
-| C1 items | `version_item`, `change_request_item` (row columns), `task_item` (+ kind_label, task_status, task_status_label, advance_form) | all used | Match; change-request status text chosen in the template from `status` (M5) |
+| C1 detail | `proposal_page`: status, status_label, version, version_count, brief, versions, change_requests, approval_id/approved_version/approver_label/approved_at (`""` when not approved), tasks, actions, notice | all used; title is the page `h1` | Match. Absent parts arrive as `""`; empty notes, the approval block and the pending-tasks state are shown or hidden by CSS on `data-status` / `:empty` |
+| C1 items | `version_item`, `change_request_item` (+ status_label, requested_by_label), `task_item` (+ owner_label, kind_label, task_status, task_status_label, advance_form), `task_advance` | all used | Match |
 | C2 list | `proposal`: title, brief, status, status_label, version, detail_url | all used | Match |
 | C3 | 303 to detail on success; JSON with `Accept: application/json` | — | Match |
-| C4 | 409 → detail + `notice` (conflict, current_version, message, retained) | `notice` | Match; stale comment stays editable, superseded input read-only in `retained` (M3) |
-| C5 | 400 → detail with `*_error`, values kept | `actions_*` | Match except `aria-invalid` (M1) |
-| C6 | 503 → detail, failure notice, action label becomes «أعد المحاولة» | `notice`, `*_label` | Match |
-| C7 | `ui/labels.json` over Arabic defaults: status.*, task_status.*, kind.*, conflict.*, failure, retry, comment_*, invalid_fields | `templates/wp3/labels.json` | Match |
+| C4 | 409 → detail + `notice` (conflict, current_version, message, retained) | `notice` | Match; stale comment stays editable, superseded input read-only in `retained` |
+| C5 | 400 → detail with `*_error`, `*_invalid`, values kept | `actions_*` | Match |
+| C6 | 503 → detail, failure notice, action label becomes `retry` / `advance.retry` | `notice`, `*_label`, `advance_label` | Match |
+| C7 | `ui/labels.json` over Arabic defaults | `templates/wp3/labels.json` | Match |
 | C8 | flat names above | same names | Match |
+| M1 | `comment_invalid`, `title_invalid`, `brief_invalid` | `aria-invalid` on each field | **Resolved** |
+| M2 | `task_advance` with advance_url, next_status, next_status_label, kind_label, advance_label | button text = `advance.in_progress|done|retry` with `{kind}` («ابدأ التصميم») | **Resolved** |
+| M3 | retained textareas: `dir="auto"`, `field.*` names, no machine status | caption + `.retained` | **Resolved** (server-built; wording via `field.*`) |
+| M4 | scoped brand nav on detail and scoped error pages | — | **Resolved** |
+| M5 | `change_request_item.status_label` from `cr_status.*` | chip text | **Resolved** |
+| M6 | `created_at` / `approved_at` as `YYYY-MM-DDTHH:MM:SSZ`; legacy `""` | `<time dir="ltr" datetime>` | **Resolved**; displayed raw until D-004 |
+| M7 | `action.submit|approve|request-changes|resubmit` labels | wording in `labels.json` | **Resolved** |
+| C9 | `created_by_label`, `requested_by_label`, `approver_label`, `owner_label` from `actor.*` | all used; fixture actors labelled «(بيانات تجريبية)» | **Resolved** |
 
-### Mismatches for Codex (none blocks the templates; M1–M4 should be settled before live wiring)
-- **M1 `aria-invalid`.** Action templates get `*_error` but no `comment_invalid` / `title_invalid` / `brief_invalid` (`true|false`), so a failing field cannot be marked invalid as A1/A2 do; the message is still linked by `aria-describedby`. Please pass the three tokens.
-- **M2 Task advance form is built in Python.** `advance_form` markup, classes and wording come from `proposal_view.py`; the button text is the next *status* («مكتمل», «قيد التنفيذ»), which reads as a state, not an action, and gives no kind context to assistive tech. Please render it from a `task_advance` template with `advance_url`, `next_status`, `next_status_label`, `kind_label`, or pass those as `task_item` bindings.
-- **M3 Retained input.** The read-only `<textarea>`s are labelled with the raw field key (`aria-label="brief"`) and lack `dir="auto"`. Please use a localized label (e.g. labels `field.title|brief|comment`) and `dir="auto"`.
-- **M4 Brand nav on detail.** `proposal_page()` renders with an empty `brand_nav`; the brand switcher (A5) disappears on proposal pages. Please pass the same nav as the brand page.
-- **M5 Change-request status label.** `change_request_item` gets `status` but no label; the template picks the text from the token for now. A `status_label` (labels `cr_status.open|resolved`) would keep all wording in labels.
-- **M6 Timestamps.** `created_at` / `approved_at` are SQLite `YYYY-MM-DD HH:MM:SS` (UTC, no zone). Prefer ISO 8601 with `Z`; display format waits on D-004. Legacy change requests have `""` (hidden).
-- **M7 Action captions.** «إرسال للمراجعة», «اعتماد الإصدار N», «طلب تعديل», «إعادة الإرسال» are server constants; move them to `ui/labels.json` like the other copy.
-- **C9 Operator display name** remains open: owner/approver/author show `fixture-pilot-operator`.
+Remaining before live wiring: PR #5 to reach `main` (Ahmed's decision), then move `templates/wp3/*` into `ui/`, merge the labels, and re-run the checks directly. D-004 (date and digit presentation) is still open.
+
+### Earlier mismatches (M1–M7, C9)
+Raised on PR #5 in comment 7670879976 against `31aca22`; all resolved at `6a71166` (table above).
 
 ### Notes on Codex's frontend gaps (PR #5 comment 7670768296)
 - Parity 22/25: expected. `HM_SERVER` in the prototype ports the A1–A7 brand list at `b839f47`; C2 adds link, status and version. It will be re-ported when PR #5 is in `main`.
@@ -84,8 +87,8 @@ What already fits the UI design: the version in the URL is the version the user 
 All notices: Arabic RTL, user text in `<bdi>`, no brand data on generic pages, no colour-only meaning.
 
 ## 4. UI-only work (no contract change)
-- U1 **Done (staged), aligned to canonical C1–C8 @ `31aca22`.** Templates and labels in `ui/templates/wp3/`; CSS additions in `ui/static/app.css` (D-021, D-022).
-- U2 **Done.** `ui/tools/render_wp3.py` ports `proposal_view.render_detail()` and the C2 brand list at `31aca22` and renders 16 fixture pages (every status, 409 stale editable / read-only, 409 invalid, 400 comment / resubmit, 503 approve / resubmit / task, C2 list, generic 404): 134 checks. `ui/tools/check_wp3_server.py` runs the real server: 28 checks. `ui/tools/check_pages.cjs` (loopback HTTP): 176 fixture-page and 143 server-page browser checks. Screens: `screens/wp3-server-*.png`, `screens/wp3-fixture-*.png`.
+- U1 **Done (staged), aligned to C1–C8 + M1–M7/C9 @ `6a71166`.** Templates and labels in `ui/templates/wp3/`; CSS additions in `ui/static/app.css` (D-021, D-022).
+- U2 **Done.** `ui/tools/render_wp3.py` ports `proposal_view.render_detail()` and the C2 brand list at `6a71166` and renders 16 fixture pages (every status, 409 stale editable / read-only, 409 invalid, 400 comment / resubmit, 503 approve / resubmit / task, C2 list, generic 404): 148 checks. `ui/tools/check_wp3_server.py` runs the real server: 35 checks. `ui/tools/check_pages.cjs` (loopback HTTP): 176 fixture-page and 143 server-page browser checks. Screens: `screens/wp3-server-*.png`, `screens/wp3-fixture-*.png`.
 - U3 Prototype alignment: owner = the workspace operator, one-step task advance, the two 409 messages above.
 - U4 Creative review (B8) and permissions (B5) stay prototype-only.
 Live wiring (moving templates to `ui/{name}.html`, parity against PR #5's server) starts once C1–C7 are agreed and in `main`.

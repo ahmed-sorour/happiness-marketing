@@ -346,7 +346,6 @@ main { padding: var(--space-5) var(--space-5) var(--space-8); min-width: 0; }
 .timeline li:first-child::after { border-color: var(--info); background: var(--info); }
 .cr-list:not(:empty) + .if-empty, .timeline:not(:empty) + .if-empty { display: none; }
 .review:not([data-status="approved"]) .when-approved, .review[data-status="approved"] .unless-approved { display: none; }
-.chip[data-status="open"] [data-when="resolved"], .chip[data-status="resolved"] [data-when="open"] { display: none; }
 .page-body time:empty { display: none; }
 .task-advance form + .task-final { display: none; }
 .task-advance form { margin: 0; }
