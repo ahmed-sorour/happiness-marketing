@@ -311,3 +311,22 @@ main { padding: var(--space-5) var(--space-5) var(--space-8); min-width: 0; }
 @media print {
   .topbar, .sidenav, .data-banner, .decision-panel .actions { display: none; }
 }
+
+/* ---------- Server templates: brand nav and draft list ---------- */
+.brand-nav { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.brand-nav-label { font-size: var(--text-sm); color: var(--ink-600); white-space: nowrap; }
+.brand-nav ul { display: flex; gap: var(--space-1); list-style: none; margin: 0; padding: 0; overflow-x: auto; }
+.brand-nav a {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--space-3); white-space: nowrap;
+  border-radius: var(--radius-pill); border: 1px solid var(--ink-200); color: var(--ink-800); text-decoration: none; font-size: var(--text-sm);
+}
+.brand-nav a:hover { background: var(--ink-100); }
+.brand-nav a[aria-current="page"] { background: var(--accent-subtle); border-color: var(--accent); color: var(--accent-strong); font-weight: 700; }
+.proposal-list > * + * { border-block-start: 1px solid var(--ink-200); }
+.proposal-item { padding-block: var(--space-3); }
+.proposal-item h3 { font-size: var(--text-md); margin: 0; overflow-wrap: anywhere; }
+.proposal-brief { margin: var(--space-1) 0 0; color: var(--ink-700); font-size: var(--text-sm); white-space: pre-line; overflow-wrap: anywhere; }
+@media (max-width: 599px) {
+  .topbar { flex-wrap: wrap; padding-block: var(--space-2); }
+  .brand-nav { flex-basis: 100%; }
+}

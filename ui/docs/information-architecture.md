@@ -62,12 +62,13 @@ Side-nav groups follow the lifecycle (Brand intelligence → … → Optimizatio
 ## 4. Routes
 
 ### Implemented by contract v1 (server-rendered, Arabic)
-| Route | Template (ui/templates) |
+Bindings and per-response composition: `integration.md` §2 (proposal v2, pending Codex). Templates staged in `ui/templates/`.
+| Route | Body template |
 |---|---|
-| `GET /` | `index.html` |
-| `GET /brands/{brand_id}` | `brand.html` |
-| `POST /brands/{brand_id}/proposals` → 303 / 400 | `brand.html` re-rendered with errors on 400 **[proposed, see integration.md]** |
-| 404 | `error.html` |
+| `GET /` | `brands.html` (+ `card.html`) |
+| `GET /brands/{brand_id}` | `brand.html` (+ `proposal.html` / `proposals_empty.html`, `brand_nav.html`) |
+| `POST /brands/{brand_id}/proposals` → 303 / validation 400 | 400 re-renders `brand.html` with submitted values and field errors |
+| 404 / 403 / malformed 400 | `error_404.html` / `error_403.html` / `error_400.html` — no bindings, no brand data |
 
 ### [proposed] next-phase routes — for Codex to accept, amend, or reject
 These map the contract's next-phase objects onto URLs. Names follow the contract's existing pattern (`/brands/{brand_id}/…`).
@@ -80,7 +81,7 @@ These map the contract's next-phase objects onto URLs. Names follow the contract
 | `POST /brands/{brand_id}/proposals/{proposal_id}/approve` | field `version` (the version shown) → approved + tasks |
 | `GET /brands/{brand_id}/tasks` | Production tasks across approved proposals |
 | `POST /brands/{brand_id}/tasks/{task_id}/status` | field `status` ∈ todo/in_progress/done |
-| `GET /static/{file}` | Serve `ui/static/*` (CSS) — needed by every template |
+| `GET /static/{file}` | Optional later: serve `ui/static/*` (CSS is inline in `page.html` until then) |
 
 ## 5. Cross-cutting rules
 

@@ -1,21 +1,22 @@
 {
+  "page_titles": {
+    "brands": "البراندات",
+    "form_error_prefix": "تعذّر حفظ المسودة",
+    "error_400": "طلب غير صالح",
+    "error_403": "تعذّر قبول الطلب",
+    "error_404": "الصفحة غير موجودة"
+  },
+  "field_errors": {
+    "title_required": "اكتب عنوانًا للمسودة.",
+    "title_too_long": "العنوان أطول من 120 حرفًا. اختصره ثم احفظ.",
+    "brief_required": "اكتب موجزًا للمسودة.",
+    "brief_too_long": "الموجز أطول من 3000 حرف. اختصره ثم احفظ."
+  },
   "proposal_status": {
     "draft": "مسودة",
     "in_review": "قيد المراجعة",
     "changes_requested": "مطلوب تعديل",
     "approved": "معتمد"
   },
-  "revision_status": { "open": "مفتوح", "resolved": "تمت المعالجة" },
-  "task_status": { "todo": "للتنفيذ", "in_progress": "قيد التنفيذ", "done": "مكتمل" },
-  "errors": {
-    "title_required": "العنوان مطلوب.",
-    "title_too_long": "العنوان أطول من 120 حرفًا.",
-    "brief_required": "الموجز مطلوب.",
-    "brief_too_long": "الموجز أطول من 3000 حرف.",
-    "not_found_title": "الصفحة غير موجودة",
-    "not_found_message": "قد يكون الرابط خاطئًا أو أن البراند غير متاح لك.",
-    "bad_request_title": "طلب غير صالح",
-    "bad_request_message": "تعذّر قبول البيانات المرسلة. لم يتغيّر شيء."
-  },
-  "count": { "proposals_zero": "لا مقترحات", "proposals_one": "مقترح واحد", "proposals_two": "مقترحان", "proposals_few": "{n} مقترحات", "proposals_many": "{n} مقترحًا" }
+  "task_status": { "todo": "للتنفيذ", "in_progress": "قيد التنفيذ", "done": "مكتمل" }
 }

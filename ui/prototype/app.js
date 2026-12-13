@@ -76,7 +76,8 @@
         renderControls();
         return;
       }
-      fn(); save(); route();
+      if (fn() === false) { save(); return; }
+      save(); route();
     }, 700);
   }
 
@@ -230,7 +231,7 @@
       panel = '<div class="alert" data-tone="warning"><p><strong>' + esc(t("denied.title")) + "</strong>" + esc(t("denied.body")) + "</p></div>";
     } else {
       panel = '<p class="small panel-detail">' + esc(t("review.body", { n: v.version })) + "</p>" +
-        '<div class="actions"><button type="button" class="btn btn-primary" data-act="approve">' + esc(t("approve.btn", { n: v.version })) + "</button>" +
+        '<div class="actions"><button type="button" class="btn btn-primary" data-act="approve" data-version="' + v.version + '">' + esc(t("approve.btn", { n: v.version })) + "</button>" +
         '<button type="button" class="btn btn-danger-quiet" data-act="changes">' + esc(t("changes.btn")) + "</button></div>";
     }
 
@@ -359,6 +360,28 @@
     save();
   }
 
+  // B3/B4 at prototype level: approval binds to the version the reviewer saw (stale → 409-style conflict)
+  // and a repeated approval of the same version is a no-op (no duplicate production tasks).
+  function approveVersion(p, shown) {
+    if (p.approval && p.approval.version === shown) { toast(t("toast.replay")); return; }
+    var current = latest(p).version;
+    if (p.status !== "in_review" || current !== shown) {
+      var slot = document.getElementById("action-error");
+      slot.innerHTML = '<div class="alert" data-tone="warning" role="alert"><p><strong>' + esc(t("conflict.title", { n: shown })) + "</strong>" +
+        esc(t("conflict.body", { m: current })) + '</p></div><p><button type="button" class="btn btn-sm btn-block" data-act="reload">' + esc(t("conflict.cta", { m: current })) + "</button></p>";
+      slot.focus();
+      return false;
+    }
+    var ap = { id: id(), version: shown, approver: user().id, approved_at: new Date().toISOString() };
+    p.approval = ap; p.status = "approved";
+    // Contract: one ProductionTask per kind, created in the same transaction as the approval.
+    F.taskKinds.forEach(function (k) {
+      var task = { id: id(), approval_id: ap.id, proposal_id: p.id, kind: k, owner: F.taskOwners[k], status: "todo" };
+      S.data.tasks.push(task);
+      if (k === "design") S.data.assets.push({ id: id(), task_id: task.id, format: "feed", state: "pending", headline: { ar: "", en: "" } });
+    });
+    toast(t("toast.approved", { n: shown }));
+  }
   function closeNav(focusToggle) {
     document.getElementById("sidenav").removeAttribute("data-open");
     var tg = document.getElementById("nav-toggle"); tg.setAttribute("aria-expanded", "false");
@@ -391,18 +414,7 @@
       dlg.returnValue = ""; dlg.showModal();
       dlg.onclose = function () {
         if (dlg.returnValue !== "ok") return;
-        act(el, function () {
-          var v = latest(p).version;
-          var ap = { id: id(), version: v, approver: user().id, approved_at: new Date().toISOString() };
-          p.approval = ap; p.status = "approved";
-          // Contract: one ProductionTask per kind, created in the same transaction as the approval.
-          F.taskKinds.forEach(function (k) {
-            var task = { id: id(), approval_id: ap.id, proposal_id: p.id, kind: k, owner: F.taskOwners[k], status: "todo" };
-            S.data.tasks.push(task);
-            if (k === "design") S.data.assets.push({ id: id(), task_id: task.id, format: "feed", state: "pending", headline: { ar: "", en: "" } });
-          });
-          toast(t("toast.approved", { n: v }));
-        });
+        act(el, function () { return approveVersion(p, +el.dataset.version); });
       };
     }
     if (el.dataset.act === "changes" && p) {
@@ -427,6 +439,18 @@
     if (el.dataset.asset) {
       var a = S.data.assets.filter(function (x) { return x.id === +el.dataset.asset; })[0];
       act(el, function () { a.state = el.dataset.decision; toast(t(el.dataset.decision === "accepted" ? "toast.asset.ok" : "toast.changes")); });
+    }
+    if (el.dataset.act === "reload") { route(); return; }
+    if (el.id === "sim-stale" && p) {
+      var lv2 = latest(p);
+      p.versions.push({ version: lv2.version + 1, created: new Date().toISOString(), brief: { ar: lv2.brief.ar + "\n\n— نسخة أحدث أُرسلت من جلسة أخرى.", en: lv2.brief.en + "\n\n— Newer version submitted from another session." }, budget: lv2.budget, kpis: lv2.kpis, reco: lv2.reco });
+      save(); el.disabled = true; el.textContent = t("ctl.stale.done"); return;
+    }
+    if (el.id === "sim-replay" && p) {
+      var before = S.data.tasks.length;
+      approveVersion(p, p.approval.version); save();
+      el.disabled = true; el.textContent = t("ctl.replay.done", { n: S.data.tasks.length - before });
+      return;
     }
     if (el.id === "sim-revise") {
       var pr = proposal(+el.dataset.pid); var r = openRevision(pr); var lv = latest(pr);
@@ -462,9 +486,10 @@
     origRoute();
     var m = location.hash.match(/^#\/b\/[\w-]+\/p\/(\d+)$/);
     var p = m && proposal(+m[1]);
-    if (p && p.status === "changes_requested") {
-      document.querySelector(".decision-panel").insertAdjacentHTML("beforeend", '<div class="proto-only"><p class="small muted">' + esc(t("ctl.title")) + '</p><button type="button" class="btn btn-sm btn-block" id="sim-revise" data-pid="' + p.id + '">' + esc(t("ctl.revise", { n: latest(p).version + 1 })) + "</button></div>");
-    }
+    var sim = p && (p.status === "changes_requested" ? '<button type="button" class="btn btn-sm btn-block" id="sim-revise" data-pid="' + p.id + '">' + esc(t("ctl.revise", { n: latest(p).version + 1 })) + "</button>"
+      : p.status === "in_review" && user().canApprove ? '<button type="button" class="btn btn-sm btn-block" id="sim-stale">' + esc(t("ctl.stale", { n: latest(p).version + 1 })) + "</button>"
+      : p.status === "approved" ? '<button type="button" class="btn btn-sm btn-block" id="sim-replay">' + esc(t("ctl.replay")) + "</button>" : "");
+    if (sim) document.querySelector(".decision-panel").insertAdjacentHTML("beforeend", '<div class="proto-only"><p class="small muted">' + esc(t("ctl.title")) + "</p>" + sim + "</div>");
   };
   route();
 })();

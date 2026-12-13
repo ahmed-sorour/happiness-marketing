@@ -1,38 +1,33 @@
-<div class="page">
-  <nav class="breadcrumb" aria-label="مسار التنقل">
-    <ol><li><a href="/">البراندات</a></li><li aria-current="page"><bdi>${brand_name}</bdi></li></ol>
-  </nav>
-  <div class="page-header">
-    <h1><bdi>${brand_name}</bdi></h1>
-    <p class="muted">مسودات المقترحات، الأحدث أولًا.</p>
-  </div>
-  <div class="review">
-    <section class="review-content card" aria-labelledby="proposals-heading">
-      <div class="card-header">
-        <h2 id="proposals-heading">المقترحات</h2>
-        <span class="chip chip-plain num">${proposal_count}</span>
+<nav class="breadcrumb" aria-label="مسار التنقل">
+  <ol><li><a href="/">البراندات</a></li><li aria-current="page"><bdi>$name</bdi></li></ol>
+</nav>
+<div class="page-header">
+  <h1><bdi>$name</bdi></h1>
+  <p class="muted">مسودات الحملات، الأحدث أولًا.</p>
+</div>
+<div class="review">
+  <section class="review-content card" aria-labelledby="proposals-heading">
+    <h2 id="proposals-heading">المسودات</h2>
+    <div class="proposal-list">$proposals</div>
+  </section>
+  <aside class="card" aria-labelledby="new-proposal-heading">
+    <h2 id="new-proposal-heading">مسودة حملة جديدة</h2>
+    <p class="muted small">تُحفظ كمسودة فقط. لا تُرسل للمراجعة ولا يُنفَّذ أي شيء تلقائيًا.</p>
+    $form_errors
+    <form method="post" action="/brands/$brand_id/proposals" class="stack" novalidate>
+      <div class="field">
+        <label for="title">العنوان <span class="required" aria-hidden="true">*</span></label>
+        <input id="title" name="title" type="text" dir="auto" required maxlength="120" value="$title_value" aria-invalid="$title_invalid" aria-describedby="title-error title-hint">
+        <span id="title-hint" class="hint">من 1 إلى 120 حرفًا.</span>
+        <span id="title-error" class="error">$title_error</span>
       </div>
-      ${proposal_list}
-    </section>
-    <aside class="card" aria-labelledby="new-proposal-heading">
-      <h2 id="new-proposal-heading">مقترح جديد</h2>
-      <p class="muted small">يُحفظ المقترح كمسودة. لا يُرسل للمراجعة ولا يُنفَّذ أي شيء تلقائيًا.</p>
-      ${form_error_summary}
-      <form method="post" action="/brands/${brand_id}/proposals" class="stack" novalidate>
-        <div class="field">
-          <label for="title">العنوان <span class="required" aria-hidden="true">*</span></label>
-          <input id="title" name="title" type="text" required maxlength="120" value="${title_value}" aria-invalid="${title_invalid}" aria-describedby="title-hint title-error">
-          <span id="title-hint" class="hint">من 1 إلى 120 حرفًا.</span>
-          <span id="title-error" class="error">${title_error}</span>
-        </div>
-        <div class="field">
-          <label for="brief">الموجز <span class="required" aria-hidden="true">*</span></label>
-          <textarea id="brief" name="brief" required maxlength="3000" aria-invalid="${brief_invalid}" aria-describedby="brief-hint brief-error">${brief_value}</textarea>
-          <span id="brief-hint" class="hint">الهدف، الجمهور، الرسالة، والقنوات. حتى 3000 حرف.</span>
-          <span id="brief-error" class="error">${brief_error}</span>
-        </div>
-        <button type="submit" class="btn btn-primary btn-block">حفظ كمسودة</button>
-      </form>
-    </aside>
-  </div>
+      <div class="field">
+        <label for="brief">الموجز <span class="required" aria-hidden="true">*</span></label>
+        <textarea id="brief" name="brief" dir="auto" required maxlength="3000" aria-invalid="$brief_invalid" aria-describedby="brief-error brief-hint">$brief_value</textarea>
+        <span id="brief-hint" class="hint">الهدف، الجمهور، الرسالة، والقنوات. حتى 3000 حرف.</span>
+        <span id="brief-error" class="error">$brief_error</span>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">حفظ المسودة</button>
+    </form>
+  </aside>
 </div>

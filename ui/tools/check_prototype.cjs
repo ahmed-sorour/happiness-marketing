@@ -1,5 +1,5 @@
 /* Prototype checks: i18n parity, journey J1 walk-through (AR + EN), axe-core scan, screenshots.
-   Usage: node ui/tools/check_prototype.cjs BASE_URL OUT_DIR [AXE_JS_PATH]
+   Usage: node ui/tools/check_prototype.cjs BASE_URL OUT_DIR [AXE_JS_PATH] [TEMPLATE_PREVIEW_DIR]
    BASE_URL serves the ui/ directory (e.g. python3 -m http.server -d ui 8765 → http://localhost:8765).
    Requires the `playwright` package; axe scan runs only when AXE_JS_PATH is given. */
 const fs = require("fs");
@@ -7,7 +7,7 @@ const path = require("path");
 const vm = require("vm");
 const { chromium } = require("playwright");
 
-const [base, out, axePath] = process.argv.slice(2);
+const [base, out, axePath, tplDir] = process.argv.slice(2);
 if (!base || !out) { console.error("usage: BASE_URL OUT_DIR [AXE_JS_PATH]"); process.exit(2); }
 fs.mkdirSync(out, { recursive: true });
 const failures = [];
@@ -81,6 +81,16 @@ check(missing.length === 0, "i18n keys match in ar/en" + (missing.length ? ": " 
         await page.click("#sim-revise");
         await page.waitForSelector('[data-act="approve"]');
         check((await page.textContent('[data-act="approve"]')).includes("2"), `${tag} approve button names version 2`);
+        // B3: a newer version arrives while the reviewer is looking at version 2 -> conflict, nothing approved
+        await page.click("#sim-stale");
+        await page.click('[data-act="approve"]');
+        await page.click('#dlg-approve button[value="ok"]');
+        await page.waitForSelector('#action-error .alert[data-tone="warning"]');
+        check(await page.isVisible('[data-act="approve"]'), `${tag} stale approval is rejected (409 state)`);
+        await shot("05b2-stale-conflict"); await axe(page, `${tag} stale conflict`);
+        await page.click('[data-act="reload"]');
+        await page.waitForSelector('[data-act="approve"][data-version="3"]');
+        check(true, `${tag} reload shows version 3 for approval`);
         // 5c: failed execution keeps state
         await page.evaluate(() => { document.querySelector("#controls details").open = true; });
         await page.check("#failnext");
@@ -100,6 +110,12 @@ check(missing.length === 0, "i18n keys match in ar/en" + (missing.length ? ": " 
         await page.goto(base + "/prototype/index.html#/b/royal-fit-hub/tasks");
         await page.waitForSelector("table");
         check((await page.$$("tbody tr")).length === 4, `${tag} one task per kind (4)`);
+        // B4: repeating the approval request creates no duplicate tasks
+        await page.goto(base + "/prototype/index.html#/b/royal-fit-hub/p/101");
+        await page.click("#sim-replay");
+        await page.goto(base + "/prototype/index.html#/b/royal-fit-hub/tasks");
+        await page.waitForSelector("table");
+        check((await page.$$("tbody tr")).length === 4, `${tag} repeated approval adds no tasks`);
         await shot("06-tasks"); await axe(page, `${tag} tasks`);
         // Step 7: creative review (other brand has delivered assets)
         await page.goto(base + "/prototype/index.html#/b/maktab-almotakhasis/creative");
@@ -124,9 +140,9 @@ check(missing.length === 0, "i18n keys match in ar/en" + (missing.length ? ": " 
     }
   }
 
-  // Server templates (rendered by render_preview.py into OUT/templates)
-  const tdir = path.join(out, "..", "preview");
-  if (fs.existsSync(tdir)) {
+  // Server templates, as rendered by `python3 ui/tools/render_preview.py TEMPLATE_PREVIEW_DIR`
+  const tdir = tplDir && path.resolve(tplDir);
+  if (tdir) {
     for (const f of fs.readdirSync(tdir).filter((x) => x.endsWith(".html"))) {
       for (const vp of [{ n: "desktop", w: 1366, h: 900 }, { n: "mobile", w: 390, h: 844 }]) {
         const page = await browser.newPage({ viewport: { width: vp.w, height: vp.h } });
