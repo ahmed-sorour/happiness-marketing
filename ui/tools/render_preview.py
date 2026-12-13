@@ -30,8 +30,12 @@ CONTRACT_SHA = "8f1c5829511f04fca1ebe4c23d323614f10e206b"  # main after PR #5 (A
 # Bindings the server passes per template at CONTRACT_SHA. F = trusted fragment, S = escaped scalar,
 # K = controlled slug / fixed token / server constant. A template may use a subset (extras are ignored
 # by substitute()), never anything outside this set.
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from page_locale import SHELL
+
 CONTRACT: dict[str, dict[str, str]] = {
-    "page.html": {"title": "S", "body": "F", "brand_nav": "F"},
+    "page.html": {**dict.fromkeys(SHELL["ar"], "K"), "title": "S", "body": "F", "brand_nav": "F"},
     "card.html": {"brand_id": "K", "name": "S"},
     "brand_nav_item.html": {"brand_id": "K", "name": "S", "current": "K"},
     "brand.html": {
@@ -82,8 +86,8 @@ def render(template: str, /, **fields: object) -> str:
     return Template((TPL / template).read_text(encoding="utf-8")).substitute(fields)
 
 
-def page(title: str, body: str, status: int = 200, nav: str = "") -> str:
-    return render("page.html", title=html.escape(title), body=body, brand_nav=nav)
+def page(title: str, body: str, status: int = 200, nav: str = "", lang: str = "ar") -> str:
+    return render("page.html", **SHELL[lang], title=html.escape(title), body=body, brand_nav=nav)
 
 
 def brands_page() -> str:
