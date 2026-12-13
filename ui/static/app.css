@@ -533,3 +533,9 @@ progress[data-state="cancelled"] { accent-color: var(--warning); }
 #audit-next[href=""] + .audit-end { display: block; }
 .execution-item { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; padding-block: var(--space-2); border-block-end: 1px solid var(--ink-200); margin: 0; }
 .rn-detail:empty { display: none; }
+
+/* Keep section links unobstructed when keyboard focus scrolls a run confirmation into view. */
+@media (max-width: 599px) {
+  body:has(.director) .topbar { position: static; }
+  .section-nav a { min-block-size: 44px; min-inline-size: 44px; }
+}
