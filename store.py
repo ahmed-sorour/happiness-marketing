@@ -11,6 +11,8 @@ def database(path):
     connection = sqlite3.connect(path)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
+    # Apply delete guards to implicit deletes performed by SQLite REPLACE.
+    connection.execute("PRAGMA recursive_triggers = ON")
     try:
         with connection:
             yield connection
@@ -56,6 +58,10 @@ def initialize_lifecycle(db):
         proposal_id INTEGER NOT NULL REFERENCES proposal(id), version INTEGER NOT NULL,
         title TEXT NOT NULL, brief TEXT NOT NULL, created_by TEXT NOT NULL,
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(proposal_id,version))""")
+    db.execute("""CREATE TRIGGER IF NOT EXISTS immutable_version_insert
+        BEFORE INSERT ON proposal_version WHEN EXISTS (
+            SELECT 1 FROM proposal_version WHERE proposal_id=NEW.proposal_id AND version=NEW.version)
+        BEGIN SELECT RAISE(ABORT,'Immutable proposal version'); END""")
     for operation in ("UPDATE", "DELETE"):
         db.execute(f"""CREATE TRIGGER IF NOT EXISTS immutable_version_{operation}
             BEFORE {operation} ON proposal_version BEGIN

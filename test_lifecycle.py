@@ -2,6 +2,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlencode
 from unittest import TestCase
+from unittest.mock import patch
 
 import store
 from test_workspace import WorkspaceFixture
@@ -71,3 +72,24 @@ class LifecycleTest(WorkspaceFixture, TestCase):
             db.execute("DROP TRIGGER fail_task")
         self.assertEqual(self.post(1, "approve")[0], 200)
         self.assertEqual(len(self.state()[-1]), 4)
+
+    def test_approved_snapshot_rejects_replacement(self):
+        self.assertEqual(self.post(0, "submit")[0], 200)
+        self.assertEqual(self.post(1, "approve")[0], 200)
+        approved = self.state()
+        with store.database(self.path) as db:
+            with self.assertRaises(store.sqlite3.IntegrityError):
+                db.execute("""INSERT OR REPLACE INTO proposal_version
+                    (proposal_id, version, title, brief, created_by)
+                    VALUES (1, 1, 'Replacement', 'Changed', 'fixture-pilot-operator')""")
+        self.assertEqual(self.state(), approved)
+
+    def test_brand_lookup_failure_returns_503(self):
+        before = self.state()
+        failure = store.sqlite3.OperationalError("Synthetic lookup failure")
+        with patch.object(store, "brands", side_effect=failure):
+            status, body = self.post(0, "submit")
+        self.assertEqual(status, 503)
+        self.assertNotIn(str(failure), body)
+        self.assertEqual(self.state(), before)
+        self.assertEqual(self.post(0, "submit")[0], 200)

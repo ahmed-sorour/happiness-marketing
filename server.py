@@ -127,8 +127,6 @@ class Handler(BaseHTTPRequestHandler):
             return self.error_page(409)
         except ValueError:
             return self.error_page(400)
-        except store.sqlite3.DatabaseError:
-            return self.error_page(503)
         data = json.dumps(result).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -145,11 +143,17 @@ class Handler(BaseHTTPRequestHandler):
     def dispatch(self):
         if not self.allowed():
             return self.error_page(403)
+        try:
+            self.workspace_request()
+        except store.sqlite3.DatabaseError:
+            self.error_page(503)
+
+    def workspace_request(self):
         path = self.path.partition("?")[0]
         with store.database(self.server.db_path) as db:
             try:
                 store.verify_identity(db, self.server.tenant)
-            except (ValueError, store.sqlite3.DatabaseError):
+            except ValueError:
                 return self.error_page(503)
             brands = dict(store.brands(db))
             if self.command == "GET" and path == "/":
