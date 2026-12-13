@@ -119,3 +119,9 @@ Version 1's graph, synthetic tariff and retry defaults are reversible design pro
 - [Security model](SECURITY_MODEL.md)
 - [Integration register](INTEGRATIONS.md)
 - [Development roadmap](DEVELOPMENT_ROADMAP.md)
+
+### Local implementation notes
+
+The migration is based on WP3 merge `8f1c5829511f04fca1ebe4c23d323614f10e206b`. The fixture service is `director.Director`; construct it with a trusted SQLite path, configured tenant and scoped brand after `store.initialize`. Use the digest returned by `preview` for explicit `authorize`. Pass the returned grant ID to `start`. A worker calls `step` with the run ID; `inspect` returns bounded audit pages, task state, attempt usage and artifacts. These application interfaces are local only.
+
+WP4-03 refines distinct-key convergence: an unseen start key may converge on an active run only while the grant is valid. A new key for a terminal run returns 409 even before expiry. A matching prior key still retrieves its original scoped receipt.
