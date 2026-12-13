@@ -1,1 +1,27 @@
-<form method="post" action="/brands/$brand_id/proposals"><h2>مقترح حملة جديد</h2><label>عنوان المقترح<input name="title" maxlength="120" required></label><label>الموجز<textarea name="brief" rows="4" maxlength="3000" required></textarea></label><button>حفظ المسودة</button></form><h2>مقترحات الحملات</h2>$proposals
+<p class="muted lead">مسودات حملات <bdi>$name</bdi>، الأحدث أولًا.</p>
+<div class="review">
+  <section class="review-content card" aria-labelledby="proposals-heading">
+    <h2 id="proposals-heading">المسودات</h2>
+    <div class="proposal-list">$proposals</div>
+  </section>
+  <aside class="card" aria-labelledby="new-proposal-heading">
+    <h2 id="new-proposal-heading">مسودة حملة جديدة</h2>
+    <p class="muted small">تُحفظ كمسودة فقط. لا تُرسل للمراجعة ولا يُنفَّذ أي شيء تلقائيًا.</p>
+    $form_errors
+    <form method="post" action="/brands/$brand_id/proposals" class="stack" novalidate>
+      <div class="field">
+        <label for="title">العنوان <span class="required" aria-hidden="true">*</span></label>
+        <input id="title" name="title" type="text" dir="auto" required maxlength="120" value="$title_value" aria-invalid="$title_invalid" aria-describedby="title-error title-hint">
+        <span id="title-hint" class="hint">من 1 إلى 120 حرفًا.</span>
+        <span id="title-error" class="error">$title_error</span>
+      </div>
+      <div class="field">
+        <label for="brief">الموجز <span class="required" aria-hidden="true">*</span></label>
+        <textarea id="brief" name="brief" dir="auto" required maxlength="3000" aria-invalid="$brief_invalid" aria-describedby="brief-error brief-hint">$brief_value</textarea>
+        <span id="brief-hint" class="hint">الهدف، الجمهور، الرسالة، والقنوات. حتى 3000 حرف.</span>
+        <span id="brief-error" class="error">$brief_error</span>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">حفظ المسودة</button>
+    </form>
+  </aside>
+</div>
