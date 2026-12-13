@@ -47,11 +47,11 @@ sys.exit(not unittest.main(module=None, argv=["shim"] + sys.argv[1:], exit=False
 
 
 def headings_ok(doc: str) -> bool:
-    """Exactly one h1 (page.html's view title), and no other heading repeats its text."""
+    """Exactly one h1 (page.html's view title), and no two headings on the page share a text."""
     text = lambda h: " ".join(re.sub(r"<[^>]+>", " ", h).split())  # noqa: E731
     h1 = re.findall(r"<h1[^>]*>(.*?)</h1>", doc, re.S)
-    others = [text(h) for h in re.findall(r"<h[2-6][^>]*>(.*?)</h[2-6]>", doc, re.S)]
-    return len(h1) == 1 and text(h1[0]) not in others
+    every = [text(h) for h in re.findall(r"<(h[1-6])[^>]*>(.*?)</\1>", doc, re.S) for h in [h[1]]]
+    return len(h1) == 1 and len(every) == len(set(every))
 
 
 def main() -> int:
@@ -110,7 +110,7 @@ def main() -> int:
             doc = p.read_text(encoding="utf-8")
             body = re.sub(r"<style>.*?</style>|<script>.*?</script>", "", doc, flags=re.S)
             name = p.name
-            check(headings_ok(body), f"{name}: one h1 (the view title), no heading repeats it")
+            check(headings_ok(body), f"{name}: one h1 (the view title), no repeated heading")
             check(not re.search(r"\$[a-z_]+", body), f"{name}: no unbound $slot")
             check('class="data-banner synthetic-banner"' in body, f"{name}: synthetic-mode banner from the overlay")
             check("مدير التسويق</h1>" not in body, f"{name}: overlay template used, not #12's fallback body")

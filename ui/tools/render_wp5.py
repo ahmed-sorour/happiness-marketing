@@ -138,11 +138,11 @@ def nav() -> str:
 
 
 def headings_ok(doc: str) -> bool:
-    """Exactly one h1 (page.html's view title), and no other heading repeats its text."""
+    """Exactly one h1 (page.html's view title), and no two headings on the page share a text."""
     text = lambda h: " ".join(re.sub(r"<[^>]+>", " ", h).split())  # noqa: E731
     h1 = re.findall(r"<h1[^>]*>(.*?)</h1>", doc, re.S)
-    others = [text(h) for h in re.findall(r"<h[2-6][^>]*>(.*?)</h[2-6]>", doc, re.S)]
-    return len(h1) == 1 and text(h1[0]) not in others
+    every = [text(h) for h in re.findall(r"<(h[1-6])[^>]*>(.*?)</\1>", doc, re.S) for h in [h[1]]]
+    return len(h1) == 1 and len(every) == len(set(every))
 
 
 # #12's English shell (server.render at a449d45 translates these trusted shell strings when serving English).
@@ -432,7 +432,7 @@ def main(out: Path) -> int:
             # The view title stands in for the page-title binding asked of #12 (it sends a fixed "مدير التسويق" today).
             title = TITLE if n == "proposal-executions" else P[lang].L[titles[n.split("-")[0]]]
             doc = document(lang, title, b, status)
-            check(headings_ok(doc), f"{n}/{lang}: one h1 ({title[:30]}), no heading repeats it")
+            check(headings_ok(doc), f"{n}/{lang}: one h1 ({title[:30]}), no repeated heading")
             (out / lang / f"{n}.html").write_text(doc, encoding="utf-8")
             count += 1
     print(f"\nrendered {count} WP5 pages ({len(pages)} scenarios) to {out}/{{ar,en}} with #12 @ {BACKEND_SHA[:7]} bindings")
