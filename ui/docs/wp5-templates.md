@@ -1,10 +1,18 @@
 # WP5 Director templates: overlay on Draft #12 (owner: Claude)
 
-**Status: prepared, not wired.**
-- The templates bind the named slots that Draft #12 (`backend/wp5-director-app` at `955b230`) passes to `director_*` and `execution_item`.
+**Status: verified on the combined app with #12 at `a449d45`; wiring waits on #12's startup fix (§0).**
+- The templates bind the named slots that Draft #12 (`backend/wp5-director-app`, now at `a449d45`) passes to `director_*` and `execution_item`.
 - First staged against `3213f83`. `955b230` localized `run_notice` (the raw token moved to `close_reason`), added status, chip, charged and estimate fields to usage rows, and added the `director_chip` partial. The overlay follows all three.
 - Nothing here changes `server.py`, `director_web.py`, the worker or CI.
-- When #12 merges, the overlay goes live with **one binding added by Codex** (R1, §4). Without that binding, every label slot is unbound and `string.Template.substitute` raises `KeyError: 'l_…'`. This was reproduced on #12 (§3).
+- `a449d45` landed R1 (labels bound in `server.render`), R2 (`--lang`/`WorkspaceServer(lang=)`, an English shell, and per-view titles as the page h1) and R3 (model strings from the catalog). The overlay follows it: bodies no longer repeat the view title.
+
+## 0. Combined status at `a449d45`
+
+| Item | State |
+| --- | --- |
+| R1 label binding, R2 locale and titles, R3 model strings | Landed in #12 `a449d45`. The suite, the served matrix and the HTTP workflows pass with no stand-in, in Arabic and English. |
+| **Startup** | **Open (Codex).** `server.py`'s `__main__` calls `Worker(args.db, args.tenant, lang=args.lang)`, but `Worker.__init__` takes no `lang`, so `python3 server.py` exits with `TypeError`. #12's CI fails on it (`check_server_integration.py` and `check_wp3_server.py` start the server). Removing the argument fixes every check. |
+| R4 (`proposal_url`, `proposal_title`, finer `ceiling_percent`), R5 (proposal-page slot), R6 / PR12-04 (separate worker in the test), R7 (CI) | Open, not blocking. |
 
 Contract basis:
 - `docs/WP5_DIRECTOR_APP.md` (merged in #10 at `db56505`);
@@ -36,7 +44,7 @@ Everything shown is synthetic. Every Director page carries a non-dismissable syn
   - optional links with an empty URL (`a[href=""]`);
   - empty times and labels.
 - **Authorization confirmation.** It is a `required` checkbox **without a name**. Browsers enforce it without JavaScript, and the POST carries only #12's fields: `read_form` rejects unknown fields with 400.
-- **Headings.** `page.html` renders the page title as the h1, so each body starts with an h2 view title, as the WP3 bodies do. Only notice pages carry `data-focus` (PR12-01).
+- **Headings.** Since `a449d45`, #12 passes the view title (`director.{plan,grant,run,notice}.title`) to `page.html`, which renders it as the h1. The bodies add no heading of their own at that level, and the breadcrumb's last item carries the record number (`aria-current`). Every check requires exactly one h1 and no heading repeating it. Only notice pages carry `data-focus` (PR12-01).
 - **Relative links.** The run page builds proposal and plan links from `proposal_id` with relative URLs (`../proposals/$proposal_id`). Refresh links to `$run_id`.
 
 ## 2. Labels
@@ -65,9 +73,8 @@ Everything shown is synthetic. Every Director page carries a non-dismissable syn
 
 ### Direct HTTP workflows (`check_wp5_http.py`)
 
-`python3 ui/tools/check_wp5_http.py COMBINED OUT [--lang ar|en|both] [--no-label-fields]` runs a combined checkout (#12's backend with this `ui/`). It starts the real `WorkspaceServer` and the local `Worker` thread, as `server.py`'s `__main__` does, through a launcher. The launcher adds:
-- the R1 stand-in, which `--no-label-fields` omits;
-- for English, the R2 stand-in: the English catalog for model labels, and `lang="en" dir="ltr"` on the shell;
+`python3 ui/tools/check_wp5_http.py COMBINED OUT [--lang ar|en|both] [--stand-ins]` first starts the shipped `server.py` once per language, then runs a combined checkout (#12's backend with this `ui/`). It starts the real `WorkspaceServer` and the local `Worker` thread, as `server.py`'s `__main__` does, through a launcher. The launcher adds:
+- `WorkspaceServer(lang=...)` when the backend has it (`a449d45` and later); the R1 and R2 stand-ins are used only with `--stand-ins`, for older heads;
 - three test controls, driven by files: pause the worker, shift the clock, and fail the next start once with 503.
 
 It changes no backend file. It posts the forms the pages render (action plus named inputs), as a browser does.
@@ -84,8 +91,9 @@ It changes no backend file. It posts the forms the pages render (action plus nam
 | Budget | A ceiling of 40 fails the run, and the localized notice says the step was refused before its first attempt. |
 | Expiry | With the clock shifted past the lifetime, the worker closes the run as expired. The receipt reads expired and offers nothing to start. |
 | Proposal and 404 | One history item per authorization, each linked. An unknown run returns 404. |
-| Every page | One h1, one view title, no unbound slot, synthetic banner, `data-focus` only on notices. |
-| English | Director content is English except strings #12 still builds in Arabic (R3, listed in the output). Any other Arabic fails the check. |
+| Every page | One h1, no heading repeats it, no unbound slot, synthetic banner, `data-focus` only on notices. |
+| Shipped entry point | `python3 server.py --lang ar|en` starts and serves the workspace in that language (the suite never runs `__main__`). |
+| English | Director content is English. Since `a449d45` no Arabic remains; any Arabic outside the known R3 list fails the check. |
 | Keyboard (`check_wp5_live.cjs`, Chromium at 1280 and 390) | Tab reaches the confirmation with a visible focus ring; Space checks it; Enter authorizes. Tab then Enter starts the run. Tab, Enter, Tab, Enter goes through the cancel confirmation and cancels. No console errors. |
 
 The saved pages also pass `check_wp5_pages.cjs` (axe, direction, overflow, graph, notices) and, for Arabic, `check_pages.cjs`.
