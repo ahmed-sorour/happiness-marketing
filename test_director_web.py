@@ -99,7 +99,9 @@ class ApplicationTest(unittest.TestCase):
         self.assertEqual(self.request(grant.replace("royal-fit-hub","unknown")+"/runs",{})[0],404)
         run=self.request(grant+"/runs",key)[1]
         self.assertEqual(self.request(grant+"/revoke",key)[0],303)
-        self.assertEqual(self.request(run)[2]["run_notice"],"revoked")
+        state=self.request(run+"?limit=1")[2]
+        self.assertEqual(state["close_reason"],"revoked")
+        self.assertEqual(state["run_notice"],director_web.label("ev","close.revoked"))
 
     def test_raw_replacement_and_surrogates(self):
         self.grant()
@@ -134,7 +136,8 @@ class ApplicationTest(unittest.TestCase):
         def capture(name,url,status=200,fields=None):
             code,_,html=self.request(url,fields,accept="text/html")
             self.assertEqual(code,status)
-            self.assertIn("<h1",html)
+            self.assertEqual(html.count("<h1"),1)
+            self.assertLessEqual(len(re.findall(r" data-focus(?:[ =>])",html)),1)
             if directory:=os.environ.get("WP5_BROWSER_PAGES"):
                 dest=Path(directory)
                 dest.mkdir(parents=True,exist_ok=True)
@@ -153,7 +156,10 @@ class ApplicationTest(unittest.TestCase):
         now=int(worker.clock())
         worker.clock=lambda:now
         token=worker.claim(1)[0]
-        self.assertEqual(self.request(run)[2]["unknown_attempts"],0)
+        pending=self.request(run)[2]
+        self.assertEqual(pending["unknown_attempts"],0)
+        self.assertEqual(pending["usage_rows"][0]["input_text"],"—")
+        self.assertEqual(pending["usage_rows"][0]["charged_text"],pending["reserved_tokens"])
         worker.complete(1,token,director_fixture.TypedFailure("transient"))
         capture("retrying",run)
         now+=2
@@ -183,6 +189,10 @@ class ApplicationTest(unittest.TestCase):
         worker.step(key)
         token=worker.claim(key)[0]
         worker.complete(key,token,director_fixture.TypedFailure("invalid_input"))
+        failed=self.request(url+"?limit=1")[2]
+        node=next(n for n in failed["node_rows"] if n["state"]=="failed")
+        self.assertIn(node["node_label"],failed["run_notice"])
+        self.assertIn(str(node["attempt_number"]),failed["run_notice"])
         capture("partial-failure",url)
         key,url=start(70000)
         now+=4000

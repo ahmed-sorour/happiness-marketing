@@ -92,7 +92,8 @@ LABELS = {
 
 
 def label(group, key):
-    return LABELS.get(group+"."+key, "غير محدد") if key else ""
+    lookup = group + "." + key if key else ""
+    return LABELS.get("director." + lookup, LABELS.get(lookup, "غير محدد")) if key else ""
 
 
 def utc(value):
@@ -146,6 +147,39 @@ def grant_data(d, db, key):
     return grant,plan,run,state,reason
 
 
+def attempt_usage(attempt):
+    running = attempt["status"] == "running"
+    missing = "—" if running else LABELS.get("director.usage.unknown", "غير معروف")
+    def measured(column):
+        value = attempt[column]
+        return missing if value is None else value
+    status_label = label("as", attempt["status"])
+    estimate = attempt["estimated_microusd"]
+    return dict(node_key=attempt["node"], node_label=label("node", attempt["node"]),
+                generation=attempt["generation"], status=attempt["status"], status_label=status_label,
+                reserved=attempt["reserved"], charged=attempt["charged"], estimated_microusd=estimate,
+                unknown=not running and attempt["input_tokens"] is None,
+                input_tokens=measured("input_tokens"), output_tokens=measured("output_tokens"),
+                input_text=measured("input_tokens"), output_text=measured("output_tokens"),
+                charged_text=attempt["reserved"] if running else attempt["charged"],
+                estimate_text=missing if estimate is None else f"{estimate} µUSD")
+
+
+def terminal_notice(status, close_reason, rows):
+    if close_reason:
+        return label("ev", "close." + close_reason)
+    if status != "failed":
+        return ""
+    summaries = []
+    for row in rows:
+        if row["state"] == "failed":
+            template = LABELS.get("director.run.failed_detail", "فشلت «{step}» بعد {n} محاولات.")
+            if row["attempt_number"] == 0:
+                template = LABELS.get("director.run.failed_budget", "رُفضت «{step}» قبل المحاولة الأولى لتجاوز سقف الرموز.")
+            summaries.append(template.format(step=row["node_label"], n=row["attempt_number"]))
+    return " ".join(summaries)
+
+
 def usage(attempts, ceiling, estimate):
     reserved = sum(a["reserved"] for a in attempts if a["status"]=="running")
     settled = sum(a["charged"] for a in attempts)
@@ -154,9 +188,7 @@ def usage(attempts, ceiling, estimate):
                 ceiling_percent=100*(settled+reserved)//ceiling,ceiling_tokens=ceiling,
                 unknown_attempts=unknown,estimate_label="تقدير جزئي" if unknown else "التكلفة التقديرية",
                 estimated_microusd=estimate,estimated_usd=f"{estimate//1000000}.{estimate%1000000:06d}",
-                actual_usd="$0",usage_rows=[dict(node_key=a["node"],generation=a["generation"],
-                input_tokens=a["input_tokens"] if a["input_tokens"] is not None else "غير معروف",
-                output_tokens=a["output_tokens"] if a["output_tokens"] is not None else "غير معروف") for a in attempts])
+                actual_usd="$0",usage_rows=[attempt_usage(a) for a in attempts])
 
 
 def run_view(d, key, cursor, limit):
@@ -209,7 +241,7 @@ def run_view(d, key, cursor, limit):
         created_at=utc(run["created"]),finished_at=utc(run["finished"]),progress_done=sum(n["state"]=="succeeded" for n in rows),
         progress_total=len(rows),next_wake=utc(data["next_wake"]),refresh_after=max(0,data["next_wake"]-int(d.clock())) if active else "",
         cancel_form=form(url+"/cancel",f"إلغاء التشغيل {key}: "+", ".join(n["node_key"] for n in rows if n["state"] in ("waiting","ready","running","retry_wait")),intent()) if active else "",
-        run_notice=reasons.get(None,""),node_rows=rows,artifact_rows=items,audit_rows=events,
+        close_reason=reasons.get(None,""),run_notice=terminal_notice(run["status"],reasons.get(None,""),rows),node_rows=rows,artifact_rows=items,audit_rows=events,
         audit_range=f'{events[0]["seq"]}–{events[-1]["seq"]}' if events else "",audit_start_url=page(0) if cursor else "",
         audit_prev_url=page(max(0,cursor-limit)) if cursor else "",audit_next_url=page(data["next_cursor"]) if len(events)==limit else "",
         rerun_url=f"{base}/proposals/{plan['proposal']}/execution-plan" if not active else "",tariff=data["tariff"],
@@ -240,7 +272,6 @@ def present(handler,brand,brands,model,status=200):
         return f'<section id="{key}"><h2>{title}</h2>{html}</section>'
     notice=model.get("notice_text") or model.get("notice") or model.get("run_notice")
     body=f'<p role="alert" tabindex="-1" data-focus>{escape(notice)}</p>' if notice else ""
-    body+='<h1 tabindex="-1" data-focus>مدير التسويق</h1>'
     if "notice_kind" in model:
         body+=model["retry_form"]+link(model["receipt_url"],"عرض الإيصال")
     elif "authorize_form" in model:
@@ -278,7 +309,14 @@ def present(handler,brand,brands,model,status=200):
     slots=bindings(model)
     for name,partial in partials.items():
         if name in model:
-            slots[name]="".join(render(partial,**bindings(row)) for row in model[name])
+            rows = []
+            for row in model[name]:
+                fields = bindings(row)
+                if name == "usage_rows":
+                    fields["unknown"] = str(row["unknown"]).lower()
+                    fields["result_chip"] = render("director_chip", state=fields["status"], label=fields["status_label"])
+                rows.append(render(partial, **fields))
+            slots[name] = "".join(rows)
     body=render(template,body=body,**slots)
     return handler.page("مدير التسويق",body,status,handler.brand_nav(brand,brands))
 

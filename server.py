@@ -23,6 +23,7 @@ DEFAULTS = {
     "director_node_row": "<p>$node_label · $state_label</p>",
     "director_event": "<p>$seq · $event_label</p>",
     "director_artifact": '<details id="artifact-$node_key"><summary>$node_label</summary><pre dir="auto">$raw_json</pre></details>',
+    "director_chip": '<span data-state="$state">$label</span>',
     "director_usage_row": "<p>$node_key · $input_tokens / $output_tokens</p>",
     "execution_item": '<p><a href="$grant_url">تفويض $grant_id · $grant_state_label</a> $run_link</p>',
     "error": "<p role='alert'>$status_code — $heading</p><p>$message</p>",
