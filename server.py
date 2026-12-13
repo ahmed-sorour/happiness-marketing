@@ -7,6 +7,7 @@ from pathlib import Path
 from string import Template
 from urllib.parse import parse_qs
 
+import lifecycle
 import store
 
 ROOT = Path(__file__).resolve().parent
@@ -61,7 +62,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def error_page(self, status):
         heading = {400: "طلب غير صالح", 403: "طلب غير مسموح", 404: "الصفحة غير موجودة",
-                   503: "المساحة غير متاحة"}[status]
+                   409: "تعارض في الإصدار", 503: "المساحة غير متاحة"}[status]
         body = render("error", status_code=status, heading=heading, message="يمكنك العودة إلى الصفحة الرئيسية.")
         self.page(heading, body, status)
 
@@ -77,21 +78,21 @@ class Handler(BaseHTTPRequestHandler):
             and self.headers.get_content_type() == "application/x-www-form-urlencoded"
         )
 
-    def read_form(self):
+    def read_form(self, names=("title", "brief")):
         sizes = self.headers.get_all("Content-Length", [])
         if "Transfer-Encoding" in self.headers or len(sizes) != 1 or not re.fullmatch("[0-9]+", sizes[0]):
             raise ValueError
         size = int(sizes[0])
-        if not 1 <= size <= 50000:
+        if not 0 <= size <= 50000 or (names and not size):
             raise ValueError
         raw = self.rfile.read(size)
         if len(raw) != size or re.search(rb"%(?![0-9a-fA-F]{2})", raw):
             raise ValueError
         fields = parse_qs(raw.decode(), keep_blank_values=True, strict_parsing=True,
-                          max_num_fields=2, errors="strict")
-        if fields.keys() - {"title", "brief"} or any(len(v) != 1 for v in fields.values()):
+                          max_num_fields=len(names), errors="strict")
+        if fields.keys() - set(names) or any(len(v) != 1 for v in fields.values()):
             raise ValueError
-        return fields.get("title", [""])[0], fields.get("brief", [""])[0]
+        return {key: values[0] for key, values in fields.items()}
 
     def brand_page(self, db, brand, brands, title="", brief="", errors=None):
         errors = errors or {}
@@ -109,6 +110,31 @@ class Handler(BaseHTTPRequestHandler):
                       brief_invalid=str("brief" in errors).lower(),
                       form_errors=render("form_errors", **messages) if errors else "", **messages)
         self.page(brands[brand], body, 400 if errors else 200, nav)
+
+    def lifecycle_write(self, db, match):
+        brand, proposal_id, version, action, kind = match.groups()
+        fields_for_action = {"resubmit": ("title", "brief"), "request-changes": ("comment",)}
+        names = ("status",) if kind else fields_for_action.get(action, ())
+        try:
+            fields = self.read_form(names)
+            if set(fields) != set(names):
+                raise ValueError
+            result = lifecycle.transition(db, self.server.tenant, brand, int(proposal_id),
+                                          int(version), action, fields, kind)
+        except LookupError:
+            return self.error_page(404)
+        except lifecycle.Conflict:
+            return self.error_page(409)
+        except ValueError:
+            return self.error_page(400)
+        except store.sqlite3.DatabaseError:
+            return self.error_page(503)
+        data = json.dumps(result).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def do_GET(self):
         self.dispatch()
@@ -130,6 +156,14 @@ class Handler(BaseHTTPRequestHandler):
                 cards = "".join(render("card", brand_id=escape(key), name=escape(name))
                                 for key, name in brands.items())
                 return self.page("البراندات", cards)
+            if self.command == "POST":
+                route = re.fullmatch(
+                    r"/brands/([a-z-]+)/proposals/([1-9][0-9]{0,17})/versions/(0|[1-9][0-9]{0,17})/"
+                    r"(submit|resubmit|approve|request-changes|tasks/(copy|design|video|voice)/advance)", path)
+                if route:
+                    if route[1] not in brands:
+                        return self.error_page(404)
+                    return self.lifecycle_write(db, route)
             suffix = "/proposals" if self.command == "POST" else ""
             match = re.fullmatch(r"/brands/([a-z-]+)" + suffix, path)
             if not match or match[1] not in brands:
@@ -138,7 +172,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.command == "GET":
                 return self.brand_page(db, brand, brands)
             try:
-                title, brief = self.read_form()
+                fields = self.read_form()
+                title, brief = fields.get("title", ""), fields.get("brief", "")
                 store.create_draft(db, brand, title, brief)
             except store.FieldErrors as exc:
                 return self.brand_page(db, brand, brands, title, brief, exc.errors)

@@ -12,7 +12,7 @@ from server import WorkspaceServer
 import store
 
 
-class WorkspaceTest(TestCase):
+class WorkspaceFixture:
     def setUp(self):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -36,6 +36,17 @@ class WorkspaceTest(TestCase):
         with urlopen(Request(self.base + path, data, {"Origin": self.base}), timeout=3) as response:
             return response.read().decode()
 
+    def exchange(self, path="/brands/royal-fit-hub/proposals", body=b"title=x&brief=y", **headers):
+        conn = HTTPConnection("127.0.0.1", self.live.server_port, timeout=5)
+        try:
+            conn.request("GET" if body is None else "POST", path, body, headers)
+            response = conn.getresponse()
+            return response.status, response.read().decode()
+        finally:
+            conn.close()
+
+
+class WorkspaceTest(WorkspaceFixture, TestCase):
     def test_brand_draft_survives_restart_and_is_isolated(self):
         home = self.request("/")
         self.assertIn("Royal Fit Hub", home)
@@ -66,15 +77,6 @@ class WorkspaceTest(TestCase):
             with self.assertRaises(HTTPError) as error:
                 self.request("/brands/royal-fit-hub" + suffix, **fields)
             self.assertEqual(error.exception.code, 404)
-
-    def exchange(self, path="/brands/royal-fit-hub/proposals", body=b"title=x&brief=y", **headers):
-        conn = HTTPConnection("127.0.0.1", self.live.server_port, timeout=5)
-        try:
-            conn.request("GET" if body is None else "POST", path, body, headers)
-            response = conn.getresponse()
-            return response.status, response.read().decode()
-        finally:
-            conn.close()
 
     def test_policy(self):
         form = {"Origin": self.base, "Content-Type": "application/x-www-form-urlencoded"}

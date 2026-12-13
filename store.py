@@ -51,6 +51,31 @@ def validate_legacy(db, objects, tenant):
             raise ValueError("Unexpected legacy proposals")
 
 
+def initialize_lifecycle(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS proposal_version(
+        proposal_id INTEGER NOT NULL REFERENCES proposal(id), version INTEGER NOT NULL,
+        title TEXT NOT NULL, brief TEXT NOT NULL, created_by TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(proposal_id,version))""")
+    for operation in ("UPDATE", "DELETE"):
+        db.execute(f"""CREATE TRIGGER IF NOT EXISTS immutable_version_{operation}
+            BEFORE {operation} ON proposal_version BEGIN
+            SELECT RAISE(ABORT,'Immutable proposal version'); END""")
+    db.execute("""CREATE TABLE IF NOT EXISTS change_request(
+        proposal_id INTEGER NOT NULL, version INTEGER NOT NULL, comment TEXT NOT NULL,
+        requested_by TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('open','resolved')),
+        PRIMARY KEY(proposal_id,version),
+        FOREIGN KEY(proposal_id,version) REFERENCES proposal_version)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS approval(
+        id INTEGER PRIMARY KEY, proposal_id INTEGER NOT NULL, version INTEGER NOT NULL,
+        approver TEXT NOT NULL, approved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(proposal_id,version), FOREIGN KEY(proposal_id,version) REFERENCES proposal_version)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS production_task(
+        id INTEGER PRIMARY KEY, approval_id INTEGER NOT NULL REFERENCES approval(id),
+        kind TEXT NOT NULL CHECK(kind IN ('copy','design','video','voice')), owner TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'todo' CHECK(status IN ('todo','in_progress','done')),
+        UNIQUE(approval_id,kind))""")
+
+
 def initialize(path, tenant="pilot"):
     operator, seed_brands = FIXTURES[tenant]
     Path(path).parent.mkdir(parents=True, exist_ok=True)
@@ -79,6 +104,7 @@ def initialize(path, tenant="pilot"):
                 title TEXT NOT NULL, brief TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft'
             );
         """)
+        initialize_lifecycle(db)
         db.executemany("INSERT INTO brand VALUES (?, ?) ON CONFLICT(id) DO NOTHING", seed_brands)
 
 
@@ -87,7 +113,7 @@ def brands(db):
 
 
 def proposals(db, brand_id):
-    return db.execute("SELECT * FROM proposal WHERE brand_id=? ORDER BY id DESC", (brand_id,))
+    return db.execute("SELECT * FROM proposal WHERE brand_id=? AND status='draft' ORDER BY id DESC", (brand_id,))
 
 
 class FieldErrors(ValueError):
@@ -96,7 +122,7 @@ class FieldErrors(ValueError):
         super().__init__(errors)
 
 
-def create_draft(db, brand_id, title, brief):
+def validate_text(title, brief):
     errors = {}
     for field, value, limit in (("title", title, 120), ("brief", brief, 3000)):
         for char in value:
@@ -110,5 +136,9 @@ def create_draft(db, brand_id, title, brief):
             errors[field] = field + "_too_long"
     if errors:
         raise FieldErrors(errors)
-    title, brief = title.strip(), brief.strip()
+    return title.strip(), brief.strip()
+
+
+def create_draft(db, brand_id, title, brief):
+    title, brief = validate_text(title, brief)
     db.execute("INSERT INTO proposal(brand_id,title,brief) VALUES (?,?,?)", (brand_id, title, brief))

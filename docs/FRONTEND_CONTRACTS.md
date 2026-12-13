@@ -12,5 +12,23 @@ Flat ui/{name}.html files use string.Template. Only body, proposals, brand_nav a
 - ui/labels.json maps title_required, title_too_long, brief_required and brief_too_long to Arabic strings. Generic error.html receives status_code, heading and message. Forbidden controls and malformed input get a generic Arabic error without reflection.
 - Foundation provides temporary defaults for missing partials, labels and legacy form slots. Claude supplies flat templates and labels in #4. No static route required.
 
-## Proposed lifecycle only
+## WP3 local lifecycle
 Submission freezes append-only ProposalVersion(proposal_id, version, title, brief, created_by, created_at), primary key (proposal_id, version). A draft enters in_review. ChangeRequest(proposal_id, version, comment, status) references that snapshot and moves the proposal to changes_requested. Resolve open comments and submit a new snapshot for review. Human Approval(id, proposal_id, version, approver, approved_at) references the exact current snapshot with UNIQUE(proposal_id, version). Return 409 for stale decisions. Atomically mark approved and insert one ProductionTask(id, approval_id, kind, owner, status) per required kind from copy, design, video, voice with UNIQUE(approval_id, kind). A retry returns the existing approval. Tasks move from todo to in_progress to done. Enforce brand and tenant scope on every reference.
+
+All writes use the existing local POST policy. Under
+`/brands/{brand}/proposals/{id}/versions/{version}/`, the version is the
+expected current revision (0 for an unsubmitted draft). The workspace's fixed
+synthetic operator records each manual action. Clients cannot supply actors.
+
+| POST action | Form fields | Success |
+| --- | --- | --- |
+| submit | none for version 0 | Freeze the saved draft as version 1 |
+| request-changes | comment (1–3000 trimmed characters) | Record an open comment against the reviewed version |
+| resubmit | title, brief (draft limits) | Resolve that version's open request and freeze the revised text as the next version |
+| approve | none | Record the human decision and four local todo tasks (copy, design, video, voice), assigned to the fixture operator |
+| tasks/{kind}/advance | status (in_progress or done) | Advance that approved version's task one step |
+
+Success returns HTTP 200 JSON containing the resulting version and proposal
+status, plus approval_id for approval and its retries. A stale revision or
+invalid transition returns 409, invalid fields return 400, and an out-of-scope
+proposal returns the generic 404. A storage failure rolls back and returns 503.
