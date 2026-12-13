@@ -116,8 +116,8 @@ class Presenter:
                     actual_usd=self.L["director.cost.actual_value"],
                     usage_rows=[attempt(a) for a in attempts])
 
-    def terminal_notice(self, status, close_reason, rows):
-        """As director_web.terminal_notice() at 955b230."""
+    def terminal_notice(self, status, close_reason, rows, reasons):
+        """As director_web.terminal_notice() at a449d45."""
         if close_reason:
             return self.label("ev", "close." + close_reason)
         if status != "failed":
@@ -125,7 +125,8 @@ class Presenter:
         out = []
         for row in rows:
             if row["state"] == "failed":
-                key = "director.run.failed_budget" if row["attempt_number"] == 0 else "director.run.failed_detail"
+                key = ("director.run.failed_budget" if row["attempt_number"] == 0 else "director.run.failed_after_budget"
+                       if reasons.get(row["node_key"]) == "budget" else "director.run.failed_detail")
                 out.append(self.L[key].format(step=row["node_label"], n=row["attempt_number"]))
         return " ".join(out)
 
@@ -189,7 +190,7 @@ class Presenter:
             progress_done=sum(r["state"] == "succeeded" for r in rows), progress_total=len(rows),
             next_wake=utc(data["next_wake"]), refresh_after=max(0, data["next_wake"] - int(d.clock())) if active else "",
             cancel_form=self.form(url + "/cancel", self.text("director.button.cancel", id=key), {"request_key": self.key("cancel")}) if active else "",
-            close_reason=reasons.get(None, ""), run_notice=self.terminal_notice(run["status"], reasons.get(None, ""), rows), node_rows=rows, artifact_rows=items, audit_rows=events,
+            close_reason=reasons.get(None, ""), run_notice=self.terminal_notice(run["status"], reasons.get(None, ""), rows, reasons), node_rows=rows, artifact_rows=items, audit_rows=events,
             audit_range=f'{events[0]["seq"]}–{events[-1]["seq"]}' if events else "", audit_start_url=page(0) if cursor else "",
             audit_prev_url=page(max(0, cursor - limit)) if cursor else "", audit_next_url=page(data["next_cursor"]) if len(events) == limit else "",
             rerun_url=f"{base}/proposals/{plan['proposal']}/execution-plan" if not active else "", tariff=data["tariff"],

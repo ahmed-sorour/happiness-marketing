@@ -100,6 +100,9 @@ const check = (ok, msg) => { console.log((ok ? "PASS " : "FAIL ") + msg); ok ? p
         if (grantView) out.grantNotes = { state: grantView.dataset.grantState, shown: shown(".if-revoked, .if-expired"), used: shown(".if-used") };
         if (noticeView) out.noticeTexts = shown(".nk");
         out.emptyLinks = shown('a[href=""]');
+        const norm = (e) => e.textContent.replace(/\s+/g, " ").trim();
+        const h1s = [...document.querySelectorAll("h1")];
+        out.headings = { h1: h1s.length, repeats: h1s.length ? [...document.querySelectorAll("h2, h3, h4")].filter((h) => norm(h) === norm(h1s[0])).length : 0 };
         return out;
       });
       check(r.dir === (lang === "ar" ? "rtl" : "ltr") && r.lang === lang, `${id}: ${lang} document is ${lang === "ar" ? "RTL" : "LTR"}`);
@@ -110,6 +113,7 @@ const check = (ok, msg) => { console.log((ok ? "PASS " : "FAIL ") + msg); ok ? p
         `${id}: receipt shows the note for its state (${r.grantNotes.state})`);
       if (r.noticeTexts !== undefined) check(r.noticeTexts === 1, `${id}: notice page shows exactly one message for its kind`);
       check(r.emptyLinks === 0, `${id}: no visible link without a destination`);
+      check(r.headings.h1 === 1 && r.headings.repeats === 0, `${id}: one h1, no heading repeats it (${r.headings.h1} h1, ${r.headings.repeats} repeats)`);
       if (label === "mobile") check(!r.panelSticky, `${id}: decision panel is not sticky on phones`);
       if (r.run) {
         const g = r.graph;
