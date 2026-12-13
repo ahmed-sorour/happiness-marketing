@@ -88,6 +88,7 @@ const check = (ok, msg) => { console.log((ok ? "PASS " : "FAIL ") + msg); ok ? p
           out.artifactsAuto = [...document.querySelectorAll(".artifact-text")].every((e) => e.getAttribute("dir") === "auto");
           out.labelled = [...document.querySelectorAll(".node-table td, .audit-table td, .usage-table td")].every((td) => td.dataset.label);
           out.audit = [...document.querySelectorAll(".audit-table tbody tr[data-seq]")].map((t) => +t.dataset.seq);
+          out.caughtUp = [...document.querySelectorAll(".audit-end")].some((e) => e.getClientRects().length > 0);
         }
         const shown = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length > 0).length;
         const live = q("#run-live"), grantView = q('[data-view="grant"]'), noticeView = q('[data-view="notice"]');
@@ -122,7 +123,9 @@ const check = (ok, msg) => { console.log((ok ? "PASS " : "FAIL ") + msg); ok ? p
         check(n.rn === n.want && n.rc === n.wantRc, `${id}: one outcome notice per terminal run, closure reason "${n.reason}" shown (${n.rn} outcome, ${n.rc} reason)`);
         check(r.artifactsAuto, `${id}: artifact text uses dir=auto`);
         check(r.labelled, `${id}: every table cell has a data-label for stacked phones`);
-        check(r.audit.length > 0 && r.audit.every((s, i) => i === 0 || s === r.audit[i - 1] + 1), `${id}: audit page is ascending and contiguous (${r.audit[0]}–${r.audit[r.audit.length - 1]})`);
+        // A page past the last event (the server offers "next" after any full page, for a live log) must say it is caught up.
+        check((r.audit.length > 0 || r.caughtUp) && r.audit.every((s, i) => i === 0 || s === r.audit[i - 1] + 1),
+          `${id}: audit page is ascending and contiguous (${r.audit.length ? r.audit[0] + "–" + r.audit[r.audit.length - 1] : "empty, caught up"})`);
       }
       // Two-step confirmations: keyboard opens the step and reveals the confirming submit.
       for (const sel of [".confirm-step"]) {

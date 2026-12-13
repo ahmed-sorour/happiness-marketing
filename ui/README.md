@@ -63,6 +63,12 @@ Run the same templates on the served WP5 application (a checkout of Draft #12; `
 ```bash
 python3 ui/tools/check_wp5_server.py PATH/TO/pr12-checkout /tmp/ui-wp5-served --ui ui --label-fields
 ```
+
+Drive every WP5 workflow over HTTP on a combined checkout (#12's backend with this `ui/`), in Arabic and English, with the real server and worker thread. Then run a keyboard-only pass in Chromium and the browser checks on the saved pages:
+```bash
+python3 ui/tools/check_wp5_http.py PATH/TO/combined-checkout /tmp/ui-wp5-http
+node ui/tools/check_wp5_pages.cjs /tmp/ui-wp5-http /tmp/ui-wp5-http-shots path/to/axe.min.js
+```
 Needs `playwright`; the axe and template-preview arguments are optional (`npm i axe-core` anywhere and pass `node_modules/axe-core/axe.min.js`).
 
 ## Status
