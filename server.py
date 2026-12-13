@@ -17,6 +17,14 @@ ROOT = Path(__file__).resolve().parent
 UI = ROOT / "ui"
 DEFAULTS = {
     **proposal_view.DEFAULTS,
+    **{name:"$body" for name in ("director_plan","director_grant","director_run","director_notice")},
+    **{"director_"+name+"_form": '<form method="post" action="$action_url">$hidden_inputs<button>$button_label</button></form>'
+       for name in ("authorize","start","cancel","revoke")},
+    "director_node_row": "<p>$node_label · $state_label</p>",
+    "director_event": "<p>$seq · $event_label</p>",
+    "director_artifact": '<details id="artifact-$node_key"><summary>$node_label</summary><pre dir="auto">$raw_json</pre></details>',
+    "director_usage_row": "<p>$node_key · $input_tokens / $output_tokens</p>",
+    "execution_item": '<p><a href="$grant_url">تفويض $grant_id · $grant_state_label</a> $run_link</p>',
     "error": "<p role='alert'>$status_code — $heading</p><p>$message</p>",
     "form_errors": "<p role='alert'>$title_error $brief_error</p>",
     "proposals_empty": "<p>لا توجد مقترحات بعد.</p>",
@@ -33,11 +41,16 @@ if (UI / "labels.json").exists():
     LABELS.update(json.loads((UI / "labels.json").read_text(encoding="utf-8")))
 
 
+director_web.LABELS.update(LABELS)
+
+
 def render(template_name, **fields):
     path = UI / f"{template_name}.html"
     source = path.read_text(encoding="utf-8") if path.exists() else DEFAULTS[template_name]
     # Supply slots missing from the original flat templates until #4 lands.
     slots = Template(source).get_identifiers()
+    if template_name == "proposal_page" and "execution_items" not in slots:
+        source += "$execution_items"
     if template_name == "brand" and "title_value" not in slots:
         source = "$form_errors" + source.replace(
             '<input name="title"', '<input name="title" value="$title_value"'
@@ -144,7 +157,6 @@ class Handler(BaseHTTPRequestHandler):
             current = model["versions"][0]["version"] if model["versions"] else 0
             return self.json_response(dict(feedback, version=current, current_version=current,
                                            status=model["proposal"]["status"]), status)
-        body = proposal_view.render_detail(model, feedback or {}, render, LABELS)
         if model["proposal"]["status"] == "approved":
             try:
                 params = director_web.query(self.path.partition("?")[2], {"cursor"})
@@ -152,8 +164,16 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, director_web.Refusal):
                 return self.error_page(400)
             director = director_web.Director(self.server.db_path, self.server.tenant, brand)
-            body += director_web.link(f"/brands/{brand}/proposals/{proposal_id}/execution-plan", "معاينة خطة التنفيذ")
-            body += director_web.history(db, director, proposal_id, cursor)
+            plan_url = f"/brands/{brand}/proposals/{proposal_id}/execution-plan"
+            items,more = director_web.history(db, director, proposal_id, cursor)
+            if self.wants_json():
+                return self.json_response(dict(proposal=dict(model["proposal"]),execution_items=items,
+                                               execution_plan_url=plan_url,execution_next_url=more))
+            model["execution_items"] = director_web.link(plan_url,"معاينة خطة التنفيذ") + "".join(
+                render("execution_item", **proposal_view.scalars(item),
+                       run_link=director_web.link(item["run_url"],f"تشغيل {item['run_id']} · {item['status_label']}"))
+                for item in items) + director_web.link(more,"المزيد")
+        body = proposal_view.render_detail(model, feedback or {}, render, LABELS)
         return self.page(model["proposal"]["title"], body, status, self.brand_nav(brand, brands))
 
     def lifecycle_write(self, db, match, brands):
@@ -209,7 +229,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self.workspace_request()
         except store.sqlite3.DatabaseError:
-            self.error_page(503)
+            director_web.unavailable(self)
 
     def workspace_request(self):
         path = self.path.partition("?")[0]
@@ -217,7 +237,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 store.verify_identity(db, self.server.tenant)
             except ValueError:
-                return self.error_page(503)
+                return director_web.unavailable(self)
             brands = dict(store.brands(db))
             match = director_web.ROUTE.fullmatch(path)
             if match:

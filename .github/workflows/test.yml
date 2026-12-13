@@ -42,6 +42,7 @@ jobs:
         run: |
           python ui/tools/render_wp3.py "$RUNNER_TEMP/wp3"
           python ui/tools/check_wp3_server.py . "$RUNNER_TEMP/wp3-server"
+          WP5_BROWSER_PAGES="$RUNNER_TEMP/wp5" python -m unittest test_director_web.ApplicationTest.test_served_browser_states
       - name: Check desktop and mobile layout, focus and accessibility
         env:
           NODE_PATH: ${{ github.workspace }}/.github/wp3-browser/node_modules
@@ -50,7 +51,7 @@ jobs:
           axe_bundle="$NODE_PATH/axe-core/axe.min.js"
           test -s "$axe_bundle"
           shopt -s nullglob
-          for pages in wp3 wp3-server; do
+          for pages in wp3 wp3-server wp5; do
             fixtures=("$RUNNER_TEMP/$pages"/*.html)
             (( ${#fixtures[@]} > 0 ))
             log="$RUNNER_TEMP/$pages-browser.log"

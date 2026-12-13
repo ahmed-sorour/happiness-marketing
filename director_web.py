@@ -15,6 +15,86 @@ ACTIONS = {("GET","proposals","execution-plan"): "plan", ("POST","proposals","ex
            ("POST","execution-runs","cancel"): "cancel"}
 
 
+# Default Arabic strings from Claude's synthetic binding agreement. The UI catalog overrides them.
+LABELS = {
+    "node.analyst": "محلل السوق والأداء",
+    "node.brief": "المدير الإبداعي",
+    "node.copy": "النصوص",
+    "node.design": "التصميم",
+    "node.video": "الفيديو",
+    "node.voice": "التعليق الصوتي",
+    "role.marketing-director": "مدير التسويق",
+    "role.analyst": "محلل السوق والأداء",
+    "role.creative-director": "المدير الإبداعي",
+    "role.copy-specialist": "أخصائي النصوص",
+    "role.design-specialist": "أخصائي التصميم",
+    "role.video-specialist": "أخصائي الفيديو",
+    "role.voice-specialist": "أخصائي التعليق الصوتي",
+    "role.media-buying": "الشراء الإعلامي والنشر",
+    "ns.waiting": "بانتظار المدخلات",
+    "ns.ready": "جاهزة",
+    "ns.running": "قيد التشغيل",
+    "ns.retry_wait": "بانتظار إعادة المحاولة",
+    "ns.succeeded": "نجحت",
+    "ns.failed": "فشلت",
+    "ns.skipped": "تخطّيت",
+    "ns.cancelled": "أُلغيت",
+    "rs.running": "قيد التشغيل",
+    "rs.succeeded": "اكتمل",
+    "rs.failed": "انتهى بفشل",
+    "rs.cancelled": "متوقف",
+    "as.running": "جارية",
+    "as.success": "نجحت",
+    "as.transient": "خلل مؤقت",
+    "as.deadline": "انتهت المهلة",
+    "as.invalid_input": "مدخل غير صالح",
+    "as.invalid_output": "مخرج غير صالح",
+    "as.denied": "مرفوضة",
+    "as.cancelled": "أُلغيت",
+    "as.revoked": "سُحب التفويض",
+    "as.expired": "انتهت الصلاحية",
+    "as.approval_changed": "تغيّر الاعتماد",
+    "as.plan_changed": "تغيّرت الخطة",
+    "ev.authorize.accepted": "فُوِّضت الخطة",
+    "ev.authorize.replay": "أُعيد إرسال التفويض (نفس الإيصال)",
+    "ev.start.running": "بدأ التشغيل",
+    "ev.start.accepted": "سُجّل طلب البدء",
+    "ev.start.replay": "أُعيد إرسال طلب البدء (نفس الإيصال)",
+    "ev.claim.leased": "بدأت محاولة",
+    "ev.settle.success": "نجحت المحاولة وحُفظ المخرج",
+    "ev.retry.transient": "خلل مؤقت — ستُعاد المحاولة",
+    "ev.retry.deadline": "انتهت المهلة — ستُعاد المحاولة",
+    "ev.settle.transient": "خلل مؤقت — استُنفدت المحاولات",
+    "ev.settle.deadline": "انتهت المهلة — استُنفدت المحاولات",
+    "ev.settle.invalid_output": "رُفض مخرج غير صالح",
+    "ev.settle.invalid_input": "رُفض مدخل غير صالح",
+    "ev.settle.denied": "رُفضت المحاولة",
+    "ev.deny.budget": "رُفضت المحاولة: تتجاوز السقف",
+    "ev.discard.stale_completion": "تُجوهلت نتيجة متأخرة",
+    "ev.close.cancelled": "توقّف التشغيل: إلغاء",
+    "ev.close.revoked": "توقّف التشغيل: سحب التفويض",
+    "ev.close.expired": "توقّف التشغيل: انتهاء الصلاحية",
+    "ev.close.approval_changed": "توقّف التشغيل: تغيّر الاعتماد",
+    "ev.close.plan_changed": "توقّف التشغيل: تغيّر الخطة",
+    "ev.cancel.accepted": "سُجّل طلب الإلغاء",
+    "ev.revoke.accepted": "سُجّل سحب التفويض",
+    "ev.finish.succeeded": "اكتمل التشغيل",
+    "ev.finish.failed": "انتهى التشغيل بفشل",
+    "ev.unknown": "حدث: {op} / {reason}",
+    "actor.fixture-pilot-operator": "مشغّل التجربة (بيانات تجريبية)",
+    "actor.local-worker": "النظام (عامل محلي)",
+    "grant.active": "نشط",
+    "grant.used": "مستخدم",
+    "grant.revoked": "مسحوب",
+    "grant.expired": "منتهي",
+    "actor.fixture-sample-operator": "مشغّل العينة"
+}
+
+
+def label(group, key):
+    return LABELS.get(group+"."+key, "غير محدد") if key else ""
+
+
 def utc(value):
     return datetime.fromtimestamp(value, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if value else ""
 
@@ -37,8 +117,12 @@ def link(url, label):
 
 
 def form(url, label, fields):
+    from server import render
+
     inputs = ''.join(f'<input type="hidden" name="{escape(k)}" value="{escape(str(v))}">' for k,v in fields.items())
-    return f'<form method="post" action="{escape(url)}">{inputs}<button>{escape(label)}</button></form>'
+    name={"execution-grants":"authorize","runs":"start","cancel":"cancel","revoke":"revoke"}[url.partition("?")[0].rsplit("/",1)[-1]]
+    return render("director_"+name+"_form",action_url=escape(url),button_label=escape(label),hidden_inputs=inputs,
+                  confirm_error="",confirm_invalid_attr="",**{k:escape(str(v)) for k,v in fields.items()})
 
 
 def intent():
@@ -102,26 +186,26 @@ def run_view(d, key, cursor, limit):
         attempts=[a for a in data["attempts"] if a["node"]==name]
         last=attempts[-1] if attempts else {}
         result=last.get("status","")
-        rows.append(dict(node_key=name,node_label=name,role_label=spec["role"],state=n["status"],
-            state_label=n["status"],dependency_keys=" ".join(spec["parents"]),dependency_labels=", ".join(spec["parents"]),
-            attempt_number=n["generation"],max_attempts=plan["policy"]["attempts"],last_result=result,last_result_label=result,
+        rows.append(dict(node_key=name,node_label=label("node",name),role_label=label("role",spec["role"]),state=n["status"],
+            state_label=label("ns",n["status"]),dependency_keys=" ".join(spec["parents"]),dependency_labels=", ".join(label("node",p) for p in spec["parents"]),
+            attempt_number=n["generation"],max_attempts=plan["policy"]["attempts"],last_result=result,last_result_label=label("as",result),
             lease_deadline=utc(last.get("deadline")) if result=="running" else "",next_attempt_at=utc(n["available"]) if n["status"]=="retry_wait" else "",
-            blocked_by_label=ancestor(name) if n["status"]=="skipped" else "",
-            failure_reason_label=reasons.get(name,result) if n["status"]=="failed" else "",task_id=n["task_id"],
+            blocked_by_label=label("node",ancestor(name)) if n["status"]=="skipped" else "",
+            failure_reason_label=(label("ev","deny.budget") if reasons.get(name)=="budget" else label("as",result)) if n["status"]=="failed" else "",task_id=n["task_id"],
             artifact_url="#artifact-"+name if name in artifacts else ""))
     items=[]
     for name,a in artifacts.items():
         payload=json.loads(a["content"])
-        items.append(dict(node_key=name,node_label=name,generation=a["generation"],digest=a["digest"],
+        items.append(dict(node_key=name,node_label=label("node",name),generation=a["generation"],digest=a["digest"],
             format=payload["format"],synthetic_label="اصطناعي",text=payload["text"],raw_json=a["content"],
             inputs_html=" ".join(link("#artifact-"+p,p) for p in plan["nodes"][name]["parents"] if p in artifacts),
             task_id=nodes[name]["task_id"]))
-    events=[dict(seq=e["seq"],at=utc(e["at"]),actor_label=e["actor"],event_label=e["operation"]+"."+e["reason"],
-            node_label=e["node"] or "",generation=e["generation"]) for e in data["events"]]
+    events=[dict(seq=e["seq"],at=utc(e["at"]),actor=e["actor"],actor_label=label("actor",e["actor"]),event_label=label("ev",e["operation"]+"."+e["reason"]),
+            node_label=label("node",e["node"]),generation=e["generation"]) for e in data["events"]]
     def page(c):
         return f"{url}?cursor={c}&limit={limit}#audit"
     return dict(run_id=key,grant_id=grant["id"],grant_url=f"{base}/execution-grants/{grant['id']}",
-        proposal_id=plan["proposal"],approved_version=plan["version"],status=run["status"],status_label=run["status"],
+        proposal_id=plan["proposal"],approved_version=plan["version"],status=run["status"],status_label=label("rs",run["status"]),
         created_at=utc(run["created"]),finished_at=utc(run["finished"]),progress_done=sum(n["state"]=="succeeded" for n in rows),
         progress_total=len(rows),next_wake=utc(data["next_wake"]),refresh_after=max(0,data["next_wake"]-int(d.clock())) if active else "",
         cancel_form=form(url+"/cancel",f"إلغاء التشغيل {key}: "+", ".join(n["node_key"] for n in rows if n["state"] in ("waiting","ready","running","retry_wait")),intent()) if active else "",
@@ -140,12 +224,11 @@ def history(db,d,proposal,cursor=0,limit=50):
     rows=[]
     for (gid,) in records[:limit]:
         _,_,run,state,_=grant_data(d,db,gid)
-        rows.append(link(f"{base}/execution-grants/{gid}",f"تفويض {gid} · {state}"))
-        if run:
-            rows.append(link(f"{base}/execution-runs/{run['id']}",f"تشغيل {run['id']} · {run['status']}"))
-    if len(records)>limit:
-        rows.append(link(f"{base}/proposals/{proposal}?cursor={records[limit-1][0]}","المزيد"))
-    return " ".join(rows)
+        rows.append(dict(grant_id=gid,grant_state=state,grant_state_label=label("grant",state),
+            run_id=run["id"] if run else "",status_label=label("rs",run["status"]) if run else "",
+            grant_url=f"{base}/execution-grants/{gid}",run_url=f"{base}/execution-runs/{run['id']}" if run else ""))
+    more=f"{base}/proposals/{proposal}?cursor={records[limit-1][0]}" if len(records)>limit else ""
+    return rows,more
 
 
 def present(handler,brand,brands,model,status=200):
@@ -156,13 +239,13 @@ def present(handler,brand,brands,model,status=200):
     def section(key,title,html):
         return f'<section id="{key}"><h2>{title}</h2>{html}</section>'
     notice=model.get("notice_text") or model.get("notice") or model.get("run_notice")
-    body=f'<p role="alert">{escape(notice)}</p>' if notice else ""
-    body+='<h1 tabindex="-1">مدير التسويق</h1>'
+    body=f'<p role="alert" tabindex="-1" data-focus>{escape(notice)}</p>' if notice else ""
+    body+='<h1 tabindex="-1" data-focus>مدير التسويق</h1>'
     if "notice_kind" in model:
         body+=model["retry_form"]+link(model["receipt_url"],"عرض الإيصال")
     elif "authorize_form" in model:
         body+=f'<h2>{value("proposal_title")}</h2><p>الإصدار {value("approved_version")} · التفويض {value("approval_id")}</p>'
-        body+=f'<p>بصمة الخطة <bdi>{value("digest")}</bdi> · مدة التفويض {value("lifetime_minutes")} دقيقة · حد المحاولات {value("attempt_limit")}</p>'
+        body+=f'<p>بصمة الخطة <bdi style="overflow-wrap:anywhere">{value("digest")}</bdi> · مدة التفويض {value("lifetime_minutes")} دقيقة · حد المحاولات {value("attempt_limit")}</p>'
         body+=model["ceiling_form"]+"<ol>"+ "".join(f'<li><bdi>{escape(n["node_key"])}</bdi> · {escape(n["role"])} · {escape(", ".join(n["parents"]))}</li>' for n in model["node_rows"])+"</ol>"
         body+=model["authorize_form"]+model["grant_link"]
     elif "grant_state" in model:
@@ -177,13 +260,50 @@ def present(handler,brand,brands,model,status=200):
         rows=model["node_rows"]
         body+=section("steps",headings["steps"],"".join(f'<p><bdi>{escape(n["node_label"])}</bdi> · {escape(n["state_label"])} · {n["attempt_number"]}/{n["max_attempts"]} {escape(n["failure_reason_label"])} {escape(n["blocked_by_label"])} <time dir="ltr">{n["next_attempt_at"]}</time></p>' for n in rows))
         body+=section("graph",headings["graph"],"".join(f'<p>{escape(n["node_label"])} · {escape(n["dependency_labels"])}</p>' for n in rows))
-        body+=section("artifacts",headings["artifacts"],"".join(f'<details id="artifact-{escape(a["node_key"])}"><summary>{escape(a["node_label"])}</summary><p dir="auto">{escape(a["text"])}</p><pre dir="auto">{escape(a["raw_json"])}</pre>{a["inputs_html"]}</details>' for a in model["artifact_rows"]))
+        body+=section("artifacts",headings["artifacts"],"".join(f'<details id="artifact-{escape(a["node_key"])}"><summary>{escape(a["node_label"])}</summary><p dir="auto">{escape(a["text"])}</p><pre dir="auto" style="white-space:pre-wrap;overflow-wrap:anywhere">{escape(a["raw_json"])}</pre>{a["inputs_html"]}</details>' for a in model["artifact_rows"]))
         audit="".join(f'<p>{e["seq"]} · <time dir="ltr">{e["at"]}</time> · {escape(e["actor_label"])} · {escape(e["event_label"])}</p>' for e in model["audit_rows"])
         body+=section("audit",headings["audit"],audit+link(model["audit_start_url"],"البداية")+" "+link(model["audit_prev_url"],"السابق")+" "+link(model["audit_next_url"],"التالي"))
         measured="".join(f'<p>{escape(a["node_key"])} · {a["input_tokens"]} / {a["output_tokens"]}</p>' for a in model["usage_rows"])
         body+=section("usage",headings["usage"],f'<p>المحجوز {value("reserved_tokens")} · المسوّى {value("settled_tokens")} · {value("estimate_label")} <bdi>{value("estimated_usd")} USD</bdi> · الفعلي <bdi>$0</bdi></p>'+measured)
         body+=model["cancel_form"]+link(model["rerun_url"],"معاينة خطة جديدة")
+    from server import render
+    template=("director_notice" if "notice_kind" in model else "director_plan" if "authorize_form" in model
+              else "director_grant" if "grant_state" in model else "director_run")
+    fragments={"cancel_form","start_form","revoke_form","authorize_form","grant_link","run_link","ceiling_form",
+               "retry_form","inputs_html","ceiling_invalid_attr","confirm_invalid_attr"}
+    partials={"node_rows":"director_node_row","artifact_rows":"director_artifact","audit_rows":"director_event",
+              "usage_rows":"director_usage_row"}
+    def bindings(row):
+        return {k:v if k in fragments else escape(str(v if v is not None else "")) for k,v in row.items()}
+    slots=bindings(model)
+    for name,partial in partials.items():
+        if name in model:
+            slots[name]="".join(render(partial,**bindings(row)) for row in model[name])
+    body=render(template,body=body,**slots)
     return handler.page("مدير التسويق",body,status,handler.brand_nav(brand,brands))
+
+
+def command_fields(handler, action):
+    names = ("request_key","version","approval","ceiling","digest") if action=="authorize" else ("request_key",)
+    fields = handler.read_form(names)
+    require(set(fields)==set(names) and re.fullmatch("[a-f0-9]{32}",fields["request_key"]),400,"invalid_form")
+    return fields
+
+
+def unavailable(handler):
+    """Keep a valid submitted intent recoverable even if opening the workspace fails."""
+    match=ROUTE.fullmatch(handler.path.partition("?")[0])
+    if handler.command=="POST" and match:
+        action=ACTIONS.get(("POST",match[2],match[4]))
+        if action:
+            try:
+                fields=command_fields(handler,action)
+            except (ValueError,Refusal):
+                fields={}
+            return present(handler,match[1],{},dict(notice_kind="unavailable",notice_text="المساحة غير متاحة",
+                receipt_url=f"/brands/{match[1]}/{match[2]}/{match[3]}",
+                retry_form=form(handler.path,"إعادة المحاولة",fields) if fields else ""),503)
+    return handler.error_page(503)
 
 
 def handle(handler, db, match, action, brands, raw):
@@ -227,7 +347,7 @@ def handle(handler, db, match, action, brands, raw):
             model=dict(proposal_id=key,proposal_title=plan["snapshot"]["title"],approved_version=version,
                 approval_id=aid,digest=preview["digest"],ceiling_tokens=ceiling,lifetime_minutes=plan["ttl"]//60,
                 attempt_limit=plan["policy"]["attempts"],lease_seconds=plan["policy"]["lease"],versions=plan["policy"],
-                node_rows=[dict(node_key=name,**spec) for name,spec in plan["nodes"].items()],notice=ceiling_error,
+                node_rows=[dict(node_key=name,node_label=label("node",name),role_label=label("role",spec["role"]),dependency_keys=" ".join(spec["parents"]),dependency_labels=", ".join(label("node",p) for p in spec["parents"]),state="",state_label="",attempt_number=0,max_attempts=plan["policy"]["attempts"],last_result="",last_result_label="",lease_deadline="",next_attempt_at="",blocked_by_label="",failure_reason_label="",artifact_url="",**spec) for name,spec in plan["nodes"].items()],notice=ceiling_error,
                 ceiling_value=value,ceiling_error=ceiling_error,ceiling_invalid_attr=invalid,
                 ceiling_form=f'<form><label>سقف الرموز<input name="ceiling" value="{escape(value)}"{invalid}></label><span id="ceiling-error">{ceiling_error}</span><button>معاينة</button></form>',
                 grant_link=link(f"{base}/execution-grants/{prior[0]}","عرض التفويض") if prior else "",
@@ -236,8 +356,8 @@ def handle(handler, db, match, action, brands, raw):
             return present(handler,brand,brands,model,400 if ceiling_error else 200)
         elif action=="grant":
             query(raw,set())
-            model=dict(grant_id=key,grant_state=state,grant_state_label=state,proposal_title=plan["snapshot"]["title"],
-                approval_id=plan["approval"],approved_version=plan["version"],actor_label=grant["actor"],
+            model=dict(grant_id=key,grant_state=state,grant_state_label=label("grant",state),proposal_title=plan["snapshot"]["title"],
+                approval_id=plan["approval"],approved_version=plan["version"],actor_label=label("actor",grant["actor"]),
                 issued_at=utc(grant["issued"]),expires_at=utc(grant["expires"]),ceiling_tokens=plan["ceiling"],
                 attempt_limit=plan["policy"]["attempts"],digest=grant["digest"],
                 run_link=link(f"{base}/execution-runs/{run['id']}","عرض التشغيل") if run else "",
@@ -246,9 +366,7 @@ def handle(handler, db, match, action, brands, raw):
                 revoke_note=f"سيتوقف التشغيل {run['id']}" if run and run["status"]=="running" else "",receipt_url=url)
         else:
             query(raw,set())
-            names=("request_key","version","approval","ceiling","digest") if action=="authorize" else ("request_key",)
-            fields=handler.read_form(names)
-            require(set(fields)==set(names) and re.fullmatch("[a-f0-9]{32}",fields["request_key"]),400,"invalid_form")
+            fields=command_fields(handler,action)
             token=fields["request_key"]
             if action=="authorize":
                 require(re.fullmatch("[a-f0-9]{64}",fields["digest"]),400,"invalid_digest")
@@ -268,6 +386,8 @@ def handle(handler, db, match, action, brands, raw):
         return present(handler,brand,brands,model)
     except (ValueError,Refusal) as exc:
         status=exc.status if isinstance(exc,Refusal) else 400
+        if status==503 and handler.command=="POST" and not fields:
+            return unavailable(handler)
         if status in (404,400):
             return handler.error_page(status)
         kind={"stale_preview":"stale","approval_mismatch":"stale","key_conflict":"key_conflict"}.get(

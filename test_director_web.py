@@ -1,5 +1,6 @@
 import http.client
 import json
+import os
 import re
 import sqlite3
 import tempfile
@@ -10,6 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import urlencode
 
+import director_fixture
 import director_web
 import director_worker
 import lifecycle
@@ -73,7 +75,7 @@ class ApplicationTest(unittest.TestCase):
         self.assertEqual(report["actual_usd"],"$0")
         self.assertEqual(report["reserved_tokens"],0)
         self.assertEqual(report["unknown_attempts"],0)
-        self.assertIn("local-worker",{e["actor_label"] for e in report["audit_rows"]})
+        self.assertIn("local-worker",{e["actor"] for e in report["audit_rows"]})
         self.assertNotIn("correlation",json.dumps(report))
         self.assertTrue(self.request(run+"?cursor=2&limit=2")[2]["audit_prev_url"])
         self.assertIn(grant,self.request(self.proposal,accept="text/html")[2])
@@ -107,3 +109,88 @@ class ApplicationTest(unittest.TestCase):
         with self.assertRaises(Refusal) as error:
             self.director.start(1,"\ud800")
         self.assertEqual(error.exception.status,400)
+
+    def test_scope_failure_retry_and_named_template_overlay(self):
+        grant=self.grant()
+        fields={"request_key":"0"*32}
+        with patch.object(director_web,"grant_data",side_effect=Refusal(503,"storage_unavailable")):
+            status,_,response=self.request(grant+"/runs",fields)
+        self.assertEqual(status,503)
+        self.assertIn(fields["request_key"],response["retry_form"])
+        self.assertEqual(self.request(self.proposal)[2]["execution_items"][0]["grant_url"],grant)
+        with tempfile.TemporaryDirectory() as directory:
+            ui=Path(directory)
+            (ui/"page.html").write_text("$body")
+            (ui/"director_plan.html").write_text("$proposal_title $authorize_form $node_rows")
+            (ui/"director_node_row.html").write_text("<p>$node_label</p>")
+            with patch.object(server,"UI",ui):
+                status,_,body=self.request(self.proposal+"/execution-plan?ceiling=20000",accept="text/html")
+        self.assertEqual(status,200)
+        self.assertIn("Synthetic &lt;title&gt;",body)
+        self.assertIn("محلل السوق",body)
+        self.assertIn('name="request_key"',body)
+
+    def test_served_browser_states(self):
+        def capture(name,url,status=200,fields=None):
+            code,_,html=self.request(url,fields,accept="text/html")
+            self.assertEqual(code,status)
+            self.assertIn("<h1",html)
+            if directory:=os.environ.get("WP5_BROWSER_PAGES"):
+                dest=Path(directory)
+                dest.mkdir(parents=True,exist_ok=True)
+                (dest/(name+".html")).write_text(html,encoding="utf-8")
+        plan=self.proposal+"/execution-plan"
+        capture("preview",plan)
+        capture("invalid-ceiling",plan+"?ceiling=0",400)
+        grant=self.grant()
+        capture("active-grant",grant)
+        with patch.object(Director,"start",side_effect=Refusal(503,"storage_unavailable")):
+            capture("unavailable",grant+"/runs",503,{"request_key":"f"*32})
+        run=self.request(grant+"/runs",{"request_key":"8"*32})[1]
+        capture("running",run)
+        worker=self.director
+        worker.actor="local-worker"
+        now=int(worker.clock())
+        worker.clock=lambda:now
+        token=worker.claim(1)[0]
+        self.assertEqual(self.request(run)[2]["unknown_attempts"],0)
+        worker.complete(1,token,director_fixture.TypedFailure("transient"))
+        capture("retrying",run)
+        now+=2
+        for _ in range(6):
+            worker.step(1)
+        state=self.request(run)[2]
+        self.assertEqual((state["status"],state["unknown_attempts"]),("succeeded",1))
+        capture("succeeded-partial",run)
+        for page,cursor in enumerate((0,2,len(state["audit_rows"])-1)):
+            capture("audit-"+str(page),run+f"?cursor={cursor}&limit=2")
+        def start(ceiling):
+            preview=self.director.preview(1,1,1,ceiling)
+            grant_id=self.director.authorize(1,1,1,preview["digest"],"grant"+str(ceiling),ceiling)["grant_id"]
+            key=self.director.start(grant_id,"start"+str(ceiling))
+            return key,self.base+"/execution-runs/"+str(key)
+        key,url=start(1)
+        worker.step(key)
+        state=self.request(url)[2]
+        self.assertTrue(any(n["failure_reason_label"] for n in state["node_rows"]))
+        self.assertTrue(any(n["blocked_by_label"] for n in state["node_rows"]))
+        capture("budget-denial",url)
+        key,url=start(90000)
+        worker.step(key)
+        self.request(url+"/cancel",{"request_key":"a"*32})
+        capture("cancelled",url)
+        key,url=start(80000)
+        worker.step(key)
+        token=worker.claim(key)[0]
+        worker.complete(key,token,director_fixture.TypedFailure("invalid_input"))
+        capture("partial-failure",url)
+        key,url=start(70000)
+        now+=4000
+        worker.step(key)
+        capture("expired",url)
+        key,url=start(60000)
+        gid=self.request(url)[2]["grant_id"]
+        self.request(self.base+f"/execution-grants/{gid}/revoke",{"request_key":"b"*32})
+        capture("revoked",url)
+        fields=dict(request_key="1"*32,version="1",approval="1",ceiling="200",digest="0"*64)
+        capture("stale",self.proposal+"/execution-grants",409,fields)
