@@ -1,0 +1,9 @@
+<form method="post" action="$action_url" class="stack-sm auth-form">$hidden_inputs
+<p><strong>$l_auth_allows</strong></p>
+<ul class="checklist"><li>$l_auth_a1</li><li>$l_auth_a2</li><li>$l_auth_a3</li></ul>
+<p><strong>$l_auth_denies</strong></p>
+<ul class="checklist no"><li>$l_auth_d1</li><li>$l_auth_d2</li><li>$l_auth_d3</li></ul>
+<label class="check"><input type="checkbox" id="auth-confirm" required aria-describedby="auth-error"$confirm_invalid_attr>$l_auth_confirm</label>
+<p class="field-error" id="auth-error">$confirm_error</p>
+<button type="submit" class="btn btn-primary btn-block">$l_auth_submit</button>
+</form>
