@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>مساحة التسويق — نموذج أولي</title>
+<link rel="stylesheet" href="../static/app.css">
+<style>
+  #controls { position: fixed; inset-block-end: 16px; inset-inline-start: calc(var(--sidenav-w) + 16px); z-index: 40; background: var(--surface); border: 1px dashed var(--ink-400); border-radius: var(--radius-md); padding: 8px 12px; font-size: var(--text-sm); max-width: 280px; box-shadow: var(--shadow-1); }
+  #controls summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+  @media (max-width: 959px) { #controls { position: static; margin: 0 16px 120px; max-width: none; } }
+  .proto-only { margin-block-start: 16px; padding: 8px 12px; border: 1px dashed var(--ink-400); border-radius: var(--radius-md); }
+  .proto-only p { margin: 0 0 6px; }
+  /* Server pages (#/server/…): only the frame and its one-line bar are shown. */
+  body[data-server] > :not(#server-view) { display: none !important; }
+  body:not([data-server]) > #server-view { display: none; }
+  .server-bar { padding: 6px 12px; background: var(--ink-900); color: #fff; overflow-wrap: anywhere; }
+  .server-bar a { color: #fff; }
+  .server-bar code { font-size: var(--text-xs); }
+  #server-frame { display: block; width: 100%; border: 0; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
+<aside class="data-banner" id="banner" aria-label="Data mode"></aside>
+<header class="topbar">
+  <button type="button" class="btn btn-ghost btn-sm nav-toggle" id="nav-toggle" aria-controls="sidenav" aria-expanded="false"><span aria-hidden="true">☰</span> <span id="nav-toggle-label" class="hide-sm"></span></button>
+  <a class="logo" href="#/"><span class="logo-mark" aria-hidden="true">✦</span><span id="logo-text" class="hide-sm"></span></a>
+  <div class="brand-switcher" id="switcher"></div>
+  <span class="topbar-spacer"></span>
+  <div class="segmented" id="lang" role="group"></div>
+</header>
+<div class="shell" id="shell">
+  <nav class="sidenav" id="sidenav"></nav>
+  <main id="main" tabindex="-1"></main>
+</div>
+<div id="controls"></div>
+<div class="toast-region" id="toasts" role="status" aria-live="polite"></div>
+<script src="fixtures.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
