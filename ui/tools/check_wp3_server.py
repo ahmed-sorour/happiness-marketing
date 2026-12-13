@@ -1,11 +1,11 @@
-"""Run the staged WP3 templates against a real server checkout (draft PR #5), without modifying it.
+"""Run the WP3 screens on the real server, as integrated on main (no template overlay).
 
-Copies SERVER_CHECKOUT to a temp dir, overlays this branch's ui/*.html (A1-A7 + page.html with its inline
-CSS), then ui/templates/wp3/*.html -> ui/{name}.html and ui/templates/wp3/labels.json -> ui/labels.json, runs the
+Copies SERVER_CHECKOUT (normally this repository, ".") to a temp dir as it is, so the server's database
+stays out of the tree, checks that the copy serves this branch's ui/ templates and labels, runs the
 server's own suite there, then starts server.py and drives one synthetic proposal through the whole
 lifecycle over HTTP: draft, submit, 400 comment, request changes, 409 invalid, 400 resubmit, resubmit,
 409 stale, approve, approval retry, task advance, invalid task step, unknown proposal. It asserts each
-response is rendered by the staged templates (not the backend defaults) with the state the UI needs,
+response is rendered by the ui/ templates (not the backend defaults) with the state the UI needs,
 and saves the pages to OUT_DIR for check_pages.cjs.
 
 Usage: python3 ui/tools/check_wp3_server.py SERVER_CHECKOUT OUT_DIR
@@ -26,7 +26,6 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 UI = Path(__file__).resolve().parent.parent
-WP3 = UI / "templates" / "wp3"
 OPERATOR = "fixture-pilot-operator"
 
 
@@ -44,18 +43,20 @@ def main(checkout: Path, out: Path) -> int:
         if not ok:
             failures.append(msg)
 
-    labels = json.loads((WP3 / "labels.json").read_text(encoding="utf-8"))
+    labels = json.loads((UI / "labels.json").read_text(encoding="utf-8"))
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp) / "srv"
         shutil.copytree(checkout, work, ignore=shutil.ignore_patterns(".git", ".local", "__pycache__"))
-        for f in [*UI.glob("*.html"), *WP3.glob("*.html")]:  # this branch's page.html (inline CSS) + the WP3 set
-            shutil.copy(f, work / "ui" / f.name)
-        shutil.copy(WP3 / "labels.json", work / "ui" / "labels.json")
+        served = sorted(p.name for p in (work / "ui").glob("*.html"))
+        check(served == sorted(p.name for p in UI.glob("*.html"))
+              and all((work / "ui" / n).read_bytes() == (UI / n).read_bytes() for n in served)
+              and (work / "ui" / "labels.json").read_bytes() == (UI / "labels.json").read_bytes(),
+              f"checkout serves this branch's ui/ templates and labels as they are ({len(served)} templates)")
 
         tests = subprocess.run([sys.executable, "-m", "unittest"], cwd=work, capture_output=True, text=True)
         summary = [line for line in tests.stderr.splitlines() if line.startswith(("Ran ", "OK", "FAILED"))]
-        check(tests.returncode == 0, "server suite passes with the staged WP3 templates and labels: " + " / ".join(summary))
+        check(tests.returncode == 0, "server suite passes with the ui/ templates and labels: " + " / ".join(summary))
 
         port = free_port()
         host = f"127.0.0.1:{port}"

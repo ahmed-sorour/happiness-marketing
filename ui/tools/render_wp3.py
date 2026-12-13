@@ -1,10 +1,10 @@
-"""WP3 proposal-lifecycle screens on synthetic fixtures, composed as the canonical C1-C8 contract and the M1-M7/C9 wiring agreement do.
+"""WP3 proposal-lifecycle screens on synthetic fixtures, rendered by the real server code on main.
 
-Renders the staged templates in ui/templates/wp3/ through the live ui/page.html exactly as
-proposal_view.render_detail() and Handler.brand_page() compose them in draft PR #5 at CONTRACT_SHA
-(docs/FRONTEND_CONTRACTS.md "C1-C8 proposal reads and browser writes" and "Frontend wiring agreement for M1-M7 and C9"): string.Template.substitute,
-scalars escaped once, task_advance forms, server-built retained-input fragments, scoped brand nav, ui/labels.json over the
-backend's Arabic defaults. No server is involved and all data is invented.
+Calls proposal_view.render_detail() and composes the C2 brand list exactly as server.py does on main
+(CONTRACT_SHA, PR #5 merged; docs/FRONTEND_CONTRACTS.md "C1-C8 proposal reads and browser writes" and
+"Frontend wiring agreement for M1-M7 and C9"), with server.LABELS (ui/labels.json over the backend's
+Arabic defaults). Templates are read strictly from ui/{name}.html, never the backend defaults, through
+the live ui/page.html. No server process is involved and all data is invented.
 
 Usage: python3 ui/tools/render_wp3.py OUT_DIR    render + check (exit 1 on failure)
 """
@@ -21,29 +21,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render_preview as live  # noqa: E402  (live page.html, nav, generic error page)
 
 UI = live.UI
-WP3 = UI / "templates" / "wp3"
-CONTRACT_SHA = "6a7116649a54120809be19343f3f9a0b54c113ca"
+sys.path.insert(0, str(UI.parent))
+import proposal_view  # noqa: E402  (the real detail composition)
+import server  # noqa: E402  (LABELS as served; importing starts nothing)
+
+WP3 = UI
+CONTRACT_SHA = "8f1c5829511f04fca1ebe4c23d323614f10e206b"  # main after PR #5 (wiring agreement at 6a71166)
 OPERATOR = "fixture-pilot-operator"  # store.FIXTURES["pilot"][0]: the only actor in the local fixture
 KINDS = ("copy", "design", "video", "voice")
 
-# proposal_view.LABELS at CONTRACT_SHA (backend defaults), then ui/labels.json over them, as server.py does.
-BACKEND_LABELS = {
-    "field.comment": "سبب التعديل", "field.title": "العنوان", "field.brief": "الموجز",
-    "cr_status.open": "مفتوح", "cr_status.resolved": "تم الحل",
-    "action.submit": "إرسال للمراجعة", "action.approve": "اعتماد الإصدار {version}",
-    "action.request-changes": "طلب تعديل", "action.resubmit": "إعادة الإرسال",
-    "advance.in_progress": "ابدأ مهمة {kind}", "advance.done": "أكمل مهمة {kind}", "advance.retry": "أعد محاولة تحديث مهمة {kind}",
-    "actor.fixture-pilot-operator": "مشغّل مساحة التجربة", "actor.fixture-sample-operator": "مشغّل مساحة العينة",
-    "status.draft": "مسودة", "status.in_review": "قيد المراجعة", "status.changes_requested": "طُلب تعديل", "status.approved": "معتمد",
-    "task_status.todo": "لم تبدأ", "task_status.in_progress": "قيد التنفيذ", "task_status.done": "مكتمل",
-    "kind.copy": "نص", "kind.design": "تصميم", "kind.video": "فيديو", "kind.voice": "صوت",
-    "conflict.stale_version": "وصلت نسخة أحدث. راجع الإصدار الحالي.", "conflict.invalid_transition": "لم يعد هذا الإجراء متاحًا.",
-    "retry": "أعد المحاولة", "failure": "لم يُحفظ. لم يتغيّر شيء.", "comment_required": "أدخل سبب التعديل.",
-    "comment_too_long": "الحد الأقصى للتعليق 3000 حرف.", "invalid_fields": "تحقق من الحقول.",
-}
-UI_LABELS = json.loads((WP3 / "labels.json").read_text(encoding="utf-8"))
-LABELS = {**BACKEND_LABELS, **UI_LABELS}
-LABEL_KEYS = live.LABEL_KEYS | set(BACKEND_LABELS)
+LABELS = server.LABELS
+UI_LABELS = json.loads((UI / "labels.json").read_text(encoding="utf-8"))
+LABEL_KEYS = live.LABEL_KEYS | set(proposal_view.LABELS)
 
 # Bindings each template receives at CONTRACT_SHA. Row templates get every column of their row
 # (proposal_view.scalars) plus the listed extras. K = controlled token, S = escaped scalar, F = fragment.
@@ -126,69 +115,8 @@ MODELS = {
 }
 
 
-def utc_timestamp(value: str | None) -> str:
-    return escape(value.replace(" ", "T") + "Z") if value else ""
-
-
-# ---------- proposal_view.render_detail() at CONTRACT_SHA, line by line ----------
 def render_detail(m: dict, feedback: dict) -> str:
-    p = m["proposal"]
-    version = m["versions"][0]["version"] if m["versions"] else 0
-    url = f"/brands/{p['brand_id']}/proposals/{p['id']}"
-    base = f"{url}/versions/{version}"
-    retry = feedback.get("action") if feedback.get("notice") == "failure" else None
-    fields = dict(scalars(p), proposal_id=p["id"], version=version, version_count=len(m["versions"]),
-                  detail_url=url, status_label=escape(LABELS["status." + p["status"]]))
-
-    def item_fields(row: dict, actor: str) -> dict:
-        values = scalars(row)
-        values[actor + "_label"] = escape(LABELS.get("actor." + row[actor], row[actor]))
-        if "created_at" in values:
-            values["created_at"] = utc_timestamp(row["created_at"])
-        return values
-
-    fields["versions"] = "".join(render("version_item", **item_fields(row, "created_by")) for row in m["versions"])
-    fields["change_requests"] = "".join(render("change_request_item", **item_fields(row, "requested_by"),
-                                               status_label=escape(LABELS["cr_status." + row["status"]])) for row in m["requests"])
-    app = m["approval"]
-    for name, column in (("approval_id", "id"), ("approved_version", "version"), ("approver", "approver"), ("approved_at", "approved_at")):
-        fields[name] = escape(app[column]) if app else ""
-    fields["approved_at"] = utc_timestamp(app["approved_at"]) if app else ""
-    fields["approver_label"] = escape(LABELS.get("actor." + app["approver"], app["approver"])) if app else ""
-    items = []
-    for row in m["tasks"]:
-        kind, status = row["kind"], row["status"]
-        next_status = {"todo": "in_progress", "in_progress": "done", "done": ""}[status]
-        controls = dict(advance_url=f"{base}/tasks/{kind}/advance" if next_status else "", next_status=next_status,
-                        next_status_label=escape(LABELS["task_status." + next_status]) if next_status else "",
-                        kind_label=escape(LABELS["kind." + kind]), advance_label="")
-        if next_status:
-            key = "retry" if retry == f"tasks/{kind}/advance" else next_status
-            controls["advance_label"] = escape(LABELS["advance." + key].replace("{kind}", LABELS["kind." + kind]))
-        form = render("task_advance", **controls) if next_status else ""
-        items.append(render("task_item", **item_fields(row, "owner"), **controls, task_status=status,
-                            task_status_label=escape(LABELS["task_status." + status]), advance_form=form))
-    fields["tasks"] = "".join(items)
-    values = feedback.get("values", {})
-    errors = feedback.get("field_errors", {})
-    action = {"draft": "submit", "in_review": "review", "changes_requested": "resubmit"}.get(p["status"])
-    bindings: dict[str, object] = {"action_base": base, "version": version}
-    for name in ("submit", "approve", "request-changes", "resubmit"):
-        caption = LABELS["retry"] if retry == name else LABELS["action." + name].replace("{version}", str(version))
-        bindings[name.replace("-", "_") + "_label"] = escape(caption)
-    for name in ("comment", "title", "brief"):
-        bindings[name + "_invalid"] = str(name in errors).lower()
-        bindings[name + "_value"] = escape(values.get(name, p[name] if name in ("title", "brief") else ""))
-        bindings[name + "_error"] = escape(LABELS[errors[name]]) if name in errors else ""
-    fields["actions"] = render("actions_" + action, **bindings) if action else ""
-    fields["notice"] = ""
-    if feedback:
-        editable = {"resubmit": {"title", "brief"}, "review": {"comment"}}.get(action, set())
-        retained = "".join(f'<textarea readonly dir="auto" aria-label="{escape(LABELS["field." + key])}">{escape(value)}</textarea>'
-                           for key, value in values.items() if key in ("title", "brief", "comment") and key not in editable)
-        fields["notice"] = render("notice", conflict=feedback["conflict"], current_version=version,
-                                  message=escape(LABELS[feedback["notice"]]), retained=retained)
-    return render("proposal_page", **fields)
+    return proposal_view.render_detail(m, feedback, render, LABELS)
 
 
 def proposal_page(m: dict, feedback: dict | None = None, status: int = 200) -> tuple[int, str]:
@@ -262,15 +190,14 @@ def main(out: Path) -> int:
             failures.append(msg)
 
     # 1. Templates: canonical names, only canonical bindings, the ones the design needs; labels.
-    on_disk = {p.name for p in WP3.glob("*.html")}
-    check(on_disk == set(CONTRACT), f"wp3 templates == canonical set (extra={sorted(on_disk - set(CONTRACT))}, missing={sorted(set(CONTRACT) - on_disk)})")
+    on_disk = {name for name in CONTRACT if (WP3 / name).exists()}
+    check(on_disk == set(CONTRACT), f"WP3 templates in ui/ == canonical set (extra={sorted(on_disk - set(CONTRACT))}, missing={sorted(set(CONTRACT) - on_disk)})")
     for name in sorted(on_disk & set(CONTRACT)):
         ids = set(Template((WP3 / name).read_text(encoding="utf-8")).get_identifiers())
         check(ids <= set(CONTRACT[name]), f"{name} uses only canonical bindings (extra {sorted(ids - set(CONTRACT[name]))})")
         check(REQUIRED[name] <= ids, f"{name} uses the bindings the design needs (missing {sorted(REQUIRED[name] - ids)})")
-    check(set(UI_LABELS) == LABEL_KEYS, f"wp3 labels.json overrides every backend label + the live codes (diff {sorted(set(UI_LABELS) ^ LABEL_KEYS)})")
-    live_labels = json.loads((UI / "labels.json").read_text(encoding="utf-8"))
-    check(all(UI_LABELS[k] == v for k, v in live_labels.items()), "wp3 labels.json keeps the live field messages unchanged")
+    check(set(UI_LABELS) == LABEL_KEYS, f"ui/labels.json overrides every backend label + the field codes (diff {sorted(set(UI_LABELS) ^ LABEL_KEYS)})")
+    check(all(LABELS[k] == v for k, v in UI_LABELS.items()), "server.LABELS serves ui/labels.json over the backend defaults")
     check(live.page_css_block((UI / "page.html").read_text(encoding="utf-8")) == live.inline_css(), "live page.html inline CSS in sync")
 
     pages = scenarios()

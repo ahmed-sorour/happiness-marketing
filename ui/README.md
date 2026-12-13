@@ -32,9 +32,9 @@ python3 ui/tools/render_wp3.py /tmp/ui-wp3
 ```bash
 node ui/tools/check_pages.cjs /tmp/ui-wp3 /tmp/ui-wp3-shots path/to/axe.min.js
 ```
-Run the WP3 templates against a server checkout of draft PR #5 (copied, templates overlaid, never modified):
+Run the WP3 screens on the integrated server (the tree is copied as it is so the database stays out of it; its suite, then the whole lifecycle over HTTP):
 ```bash
-python3 ui/tools/check_wp3_server.py path/to/pr5-checkout /tmp/ui-wp3-server
+python3 ui/tools/check_wp3_server.py . /tmp/ui-wp3-server
 ```
 ```bash
 node ui/tools/check_prototype.cjs http://localhost:8765 /tmp/ui-shots path/to/axe.min.js /tmp/ui-preview
@@ -54,5 +54,5 @@ Needs `playwright`; the axe and template-preview arguments are optional (`npm i 
 ## Status
 - Server templates for A1–A7 are **live** in `ui/` (PR #1 merged to `main` as `4fc9326`). `server.py` takes none of its compatibility fallbacks; the server's own suite and the integration and parity checks pass (`docs/integration.md`).
 - Prototype of J1 plus B1–B8 behaviours (incl. stale-version conflict and repeat-approval no-op; task kinds copy/design/video/voice): ready for product review. **All data is invented.**
-- WP3 lifecycle screens (proposal page, change requests, approval, production tasks, 409 / 400 / 503 states): staged in `ui/templates/wp3/`, aligned to the C1–C8 bindings and the M1–M7/C9 wiring agreement on draft PR #5 @ `6a71166` and verified against that server (`docs/wp3-wiring.md` §0). **Not wired**; PR #5 must reach `main` first.
+- WP3 lifecycle screens (proposal page, change requests, approval, production tasks, 409 / 400 / 503 states): **wired** in `ui/{name}.html` and `ui/labels.json` on the C1–C8 contract and the M1–M7/C9 wiring agreement (PR #5, merged to `main` @ `8f1c582`); verified directly on the integrated server (`docs/wp3-wiring.md` §0). The brand page lists every proposal with its status and a detail link (C2).
 - Other modules: IA and journeys documented; UI not started.

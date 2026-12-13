@@ -2,9 +2,9 @@
 
 Owner: Claude (ui/). Counterpart: Codex (server, store, contract). Final decision: Ahmed.
 
-## 0. Status: aligned to C1–C8 + the M1–M7/C9 wiring agreement @ `6a7116649a54120809be19343f3f9a0b54c113ca`
-Codex published the canonical bindings in `docs/FRONTEND_CONTRACTS.md` ("C1–C8 proposal reads and browser writes") on draft PR #5 at `31aca22`, then the "Frontend wiring agreement for M1–M7 and C9" at `6a71166`. The staged templates in `ui/templates/wp3/` use those names and bindings: `proposal_page`, `proposal`, `version_item`, `change_request_item`, `task_item`, `task_advance`, `notice`, `actions_{submit,review,resubmit}`, plus `labels.json` (the live field codes + every backend label, overridden with the UI wording).
-Verified by `tools/check_wp3_server.py` against a copy of PR #5 @ `6a71166` with these templates overlaid: the server suite passes and one synthetic proposal goes through draft → submit → 400 → request changes → 409 invalid → 400 resubmit → resubmit → 409 stale → approve → approval retry → task advance → 409 task step → unknown 404, every page rendered by the staged templates (no backend defaults) — 35/35, and 143/143 browser checks on the served pages.
+## 0. Status: wired on `main` after PR #5 merged (`8f1c5829511f04fca1ebe4c23d323614f10e206b`)
+Codex published the canonical bindings in `docs/FRONTEND_CONTRACTS.md` ("C1–C8 proposal reads and browser writes") on draft PR #5 at `31aca22`, then the "Frontend wiring agreement for M1–M7 and C9" at `6a71166`. PR #5 merged into `main` as `8f1c582`. The templates now live in `ui/` under those names and bindings: `proposal_page`, `proposal`, `version_item`, `change_request_item`, `task_item`, `task_advance`, `notice`, `actions_{submit,review,resubmit}`; `ui/labels.json` holds the field codes plus every backend label with the UI wording. The brand page copy now says «المقترحات» (it lists every status), and the empty state «لا توجد مقترحات بعد».
+Verified directly on the integrated tree, no overlay: `tools/check_wp3_server.py .` runs the server suite (15 tests) and drives one synthetic proposal through draft → submit → 400 → request changes → 409 invalid → 400 resubmit → resubmit → 409 stale → approve → approval retry → task advance → 409 task step → unknown 404, every page rendered by the `ui/` templates (no backend defaults) — 36/36, and 143/143 browser checks on the served pages. `tools/render_wp3.py` now calls the real `proposal_view.render_detail()` with `server.LABELS` on 16 fixture pages — 150/150.
 
 | Item | Canonical binding | Staged template | Status |
 |---|---|---|---|
@@ -15,7 +15,7 @@ Verified by `tools/check_wp3_server.py` against a copy of PR #5 @ `6a71166` with
 | C4 | 409 → detail + `notice` (conflict, current_version, message, retained) | `notice` | Match; stale comment stays editable, superseded input read-only in `retained` |
 | C5 | 400 → detail with `*_error`, `*_invalid`, values kept | `actions_*` | Match |
 | C6 | 503 → detail, failure notice, action label becomes `retry` / `advance.retry` | `notice`, `*_label`, `advance_label` | Match |
-| C7 | `ui/labels.json` over Arabic defaults | `templates/wp3/labels.json` | Match |
+| C7 | `ui/labels.json` over Arabic defaults | `ui/labels.json` | Match |
 | C8 | flat names above | same names | Match |
 | M1 | `comment_invalid`, `title_invalid`, `brief_invalid` | `aria-invalid` on each field | **Resolved** |
 | M2 | `task_advance` with advance_url, next_status, next_status_label, kind_label, advance_label | button text = `advance.in_progress|done|retry` with `{kind}` («ابدأ التصميم») | **Resolved** |
@@ -26,13 +26,13 @@ Verified by `tools/check_wp3_server.py` against a copy of PR #5 @ `6a71166` with
 | M7 | `action.submit|approve|request-changes|resubmit` labels | wording in `labels.json` | **Resolved** |
 | C9 | `created_by_label`, `requested_by_label`, `approver_label`, `owner_label` from `actor.*` | all used; fixture actors labelled «(بيانات تجريبية)» | **Resolved** |
 
-Remaining before live wiring: PR #5 to reach `main` (Ahmed's decision), then move `templates/wp3/*` into `ui/`, merge the labels, and re-run the checks directly. D-004 (date and digit presentation) is still open.
+Open: D-004 (date and digit presentation; timestamps show as UTC ISO until then). Gemini's WP3-M3 suggestion to run `render_wp3.py` / `check_wp3_server.py` in CI is for Codex (CI owner) to decide.
 
 ### Earlier mismatches (M1–M7, C9)
 Raised on PR #5 in comment 7670879976 against `31aca22`; all resolved at `6a71166` (table above).
 
 ### Notes on Codex's frontend gaps (PR #5 comment 7670768296)
-- Parity 22/25: expected. `HM_SERVER` in the prototype ports the A1–A7 brand list at `b839f47`; C2 adds link, status and version. It will be re-ported when PR #5 is in `main`.
+- Parity: `HM_SERVER` in the prototype now ports the C2 brand list on `main` (`8f1c582`); `check_server_parity.cjs` is 25/25 against the real server.
 - `check_pages.cjs` now serves pages over loopback HTTP, so it no longer needs `file://` navigation.
 - Prototype console errors: the prototype now declares an empty favicon. `prototype/tokens.css` could not be reproduced here (served from `ui/`, 0 console errors in AR/EN desktop/mobile); the exact static-server command would help.
 
@@ -87,8 +87,8 @@ What already fits the UI design: the version in the URL is the version the user 
 All notices: Arabic RTL, user text in `<bdi>`, no brand data on generic pages, no colour-only meaning.
 
 ## 4. UI-only work (no contract change)
-- U1 **Done (staged), aligned to C1–C8 + M1–M7/C9 @ `6a71166`.** Templates and labels in `ui/templates/wp3/`; CSS additions in `ui/static/app.css` (D-021, D-022).
-- U2 **Done.** `ui/tools/render_wp3.py` ports `proposal_view.render_detail()` and the C2 brand list at `6a71166` and renders 16 fixture pages (every status, 409 stale editable / read-only, 409 invalid, 400 comment / resubmit, 503 approve / resubmit / task, C2 list, generic 404): 150 checks. `ui/tools/check_wp3_server.py` runs the real server: 35 checks. `ui/tools/check_pages.cjs` (loopback HTTP): 176 fixture-page and 143 server-page browser checks. Screens: `screens/wp3-server-*.png`, `screens/wp3-fixture-*.png`.
+- U1 **Done and wired** on `main` @ `8f1c582` (C1–C8 + M1–M7/C9). Templates in `ui/`, labels in `ui/labels.json`; CSS additions in `ui/static/app.css` (D-021, D-022).
+- U2 **Done.** `ui/tools/render_wp3.py` renders through the real `proposal_view.render_detail()` and the C2 brand list on `main` and renders 16 fixture pages (every status, 409 stale editable / read-only, 409 invalid, 400 comment / resubmit, 503 approve / resubmit / task, C2 list, generic 404): 150 checks. `ui/tools/check_wp3_server.py .` runs the integrated server: 36 checks. `ui/tools/check_pages.cjs` (loopback HTTP): 176 fixture-page and 143 server-page browser checks. Screens: `screens/wp3-server-*.png`, `screens/wp3-fixture-*.png`.
 - U3 Prototype alignment: owner = the workspace operator, one-step task advance, the two 409 messages above.
 - U4 Creative review (B8) and permissions (B5) stay prototype-only.
 Live wiring (moving templates to `ui/{name}.html`, parity against PR #5's server) starts once C1–C7 are agreed and in `main`.
