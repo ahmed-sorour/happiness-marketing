@@ -409,6 +409,11 @@ main { padding: var(--space-5) var(--space-5) var(--space-8); min-width: 0; }
   .topbar { flex-wrap: wrap; padding-block: var(--space-2); }
   .brand-nav { flex-basis: 100%; }
 }
+/* Canonical contract (b839f47): nav items arrive without a wrapper; empty list = no navigation. */
+.brand-nav:has(> ul:empty) { display: none; }
+.page-body:has(> .brand-card) { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.lead { margin-block: calc(-1 * var(--space-3)) var(--space-5); }
+.card-title { font-size: var(--text-lg); margin: 0; }
 /* inline-css:end */
 </style>
 </head>
@@ -418,11 +423,14 @@ main { padding: var(--space-5) var(--space-5) var(--space-8); min-width: 0; }
 <header class="topbar">
   <a class="logo" href="/"><span class="logo-mark" aria-hidden="true">✦</span><span>مساحة التسويق</span></a>
   <span class="topbar-spacer"></span>
-  $brand_nav
+  <nav class="brand-nav" aria-label="تبديل البراند"><span class="brand-nav-label">البراند:</span><ul>$brand_nav</ul></nav>
 </header>
 <main id="main" tabindex="-1">
 <div class="page">
+<div class="page-header"><h1><bdi>$title</bdi></h1></div>
+<div class="page-body">
 $body
+</div>
 </div>
 </main>
 <script>var f = document.querySelector("[data-focus]"); if (f) f.focus();</script>

@@ -1,9 +1,11 @@
-"""Reference renderer and contract checks for the server templates (proposal A1–A7).
+"""Reference renderer and contract checks for the server templates (A1–A7).
 
-Renders ui/templates with synthetic fixtures exactly as the server is expected to:
-string.Template.substitute (strict), every scalar HTML-escaped, fragments composed
-from other ui/ templates, UI copy read from ui/templates/labels.ar.json. It then
-asserts the contract properties the UI depends on and writes static previews.
+Mirrors the canonical contract and server composition on draft PR #1 at
+b839f47f8cb9744065e00b8f34bfaee69c61f956 (docs/FRONTEND_CONTRACTS.md, server.py):
+string.Template.substitute (strict), scalars escaped once, fragments composed from
+ui/ templates, field messages from ui/labels.json. It renders the staged templates in
+ui/templates/ with synthetic fixtures, asserts the properties the UI relies on, and
+writes static previews.
 
 Usage:
   python3 ui/tools/render_preview.py OUT_DIR       render + check (exit 1 on failure)
@@ -19,18 +21,18 @@ from pathlib import Path
 from string import Template
 
 UI = Path(__file__).resolve().parent.parent
-TPL = UI / "templates"
-LABELS = json.loads((TPL / "labels.ar.json").read_text(encoding="utf-8"))
+TPL = UI / "templates"  # staging; final location is ui/{name}.html and ui/labels.json
+LABELS = json.loads((TPL / "labels.json").read_text(encoding="utf-8"))
 CSS_START = "/* inline-css:start"
 CSS_END = "/* inline-css:end */"
+CONTRACT_SHA = "b839f47f8cb9744065e00b8f34bfaee69c61f956"
 
-# Proposed binding contract (see ui/docs/integration.md §2). F = rendered fragment, S = escaped scalar,
-# K = application-controlled slug or fixed token (not user text).
-SPEC: dict[str, dict[str, str]] = {
-    "page.html": {"title": "S", "brand_nav": "F", "body": "F"},
-    "brands.html": {"cards": "F"},
+# Bindings the server passes per template at CONTRACT_SHA. F = trusted fragment, S = escaped scalar,
+# K = controlled slug / fixed token / server constant. A template may use a subset (extras are ignored
+# by substitute()), never anything outside this set.
+CONTRACT: dict[str, dict[str, str]] = {
+    "page.html": {"title": "S", "body": "F", "brand_nav": "F"},
     "card.html": {"brand_id": "K", "name": "S"},
-    "brand_nav.html": {"items": "F"},
     "brand_nav_item.html": {"brand_id": "K", "name": "S", "current": "K"},
     "brand.html": {
         "brand_id": "K", "name": "S", "proposals": "F", "form_errors": "F",
@@ -39,18 +41,28 @@ SPEC: dict[str, dict[str, str]] = {
     },
     "proposal.html": {"title": "S", "brief": "S"},
     "proposals_empty.html": {},
-    "form_errors.html": {},
-    "error_400.html": {},
-    "error_403.html": {},
-    "error_404.html": {},
+    "form_errors.html": {"title_error": "S", "brief_error": "S"},
+    "error.html": {"status_code": "K", "heading": "K", "message": "K"},
 }
+# Bindings the UI must use for the page to work (subset of CONTRACT).
+REQUIRED: dict[str, set[str]] = {
+    "page.html": {"title", "body", "brand_nav"},
+    "card.html": {"brand_id", "name"},
+    "brand_nav_item.html": {"brand_id", "name", "current"},
+    "brand.html": set(CONTRACT["brand.html"]),
+    "proposal.html": {"title", "brief"},
+    "error.html": {"status_code", "message"},
+}
+LABEL_KEYS = {"title_required", "title_too_long", "brief_required", "brief_too_long"}
+
+# Server constants at CONTRACT_SHA (copy owned by server.py today; see integration.md §3).
+PAGE_TITLE_BRANDS = "البراندات"
+ERROR_HEADINGS = {400: "طلب غير صالح", 403: "طلب غير مسموح", 404: "الصفحة غير موجودة", 503: "المساحة غير متاحة"}
+ERROR_MESSAGE = "يمكنك العودة إلى الصفحة الرئيسية."
 
 # ---- Synthetic fixtures (invented; not live data) ----
-BRANDS = [
-    {"id": "royal-fit-hub", "name": "Royal Fit Hub"},
-    {"id": "maktab-almotakhasis", "name": "مكتب المتخصص"},
-]
-OTHER_TENANT_BRAND = {"id": "sample-studio", "name": "Synthetic Studio"}  # must never appear for the pilot
+BRANDS = {"royal-fit-hub": "Royal Fit Hub", "maktab-almotakhasis": "مكتب المتخصص"}
+OTHER_TENANT_BRAND = ("sample-studio", "Synthetic Studio")  # must never appear for the pilot
 PROPOSALS = {
     "royal-fit-hub": [
         {"title": "حملة العودة للتمرين — January", "brief": "الهدف: رفع مبيعات الحزم.\nالقنوات: Instagram و TikTok.\n<b>ليس وسمًا</b>"},
@@ -60,54 +72,38 @@ PROPOSALS = {
 }
 
 
-def esc(value: object) -> str:
-    return html.escape(str(value), quote=True)
+def render(template: str, /, **fields: object) -> str:
+    return Template((TPL / template).read_text(encoding="utf-8")).substitute(fields)
 
 
-def render(template: str, /, **values: str) -> str:
-    return Template((TPL / template).read_text(encoding="utf-8")).substitute(values)
-
-
-def brand_nav(current_id: str | None) -> str:
-    items = "".join(
-        render("brand_nav_item.html", brand_id=b["id"], name=esc(b["name"]),
-               current="page" if b["id"] == current_id else "false")
-        for b in BRANDS
-    )
-    return render("brand_nav.html", items=items)
-
-
-def page(title: str, body: str, nav: str = "") -> str:
-    return render("page.html", title=esc(title), brand_nav=nav, body=body)
+def page(title: str, body: str, status: int = 200, nav: str = "") -> str:
+    return render("page.html", title=html.escape(title), body=body, brand_nav=nav)
 
 
 def brands_page() -> str:
-    cards = "".join(render("card.html", brand_id=b["id"], name=esc(b["name"])) for b in BRANDS)
-    return page(LABELS["page_titles"]["brands"], render("brands.html", cards=cards))
+    cards = "".join(render("card.html", brand_id=html.escape(k), name=html.escape(n)) for k, n in BRANDS.items())
+    return page(PAGE_TITLE_BRANDS, cards)
 
 
-def brand_page(brand: dict, errors: dict[str, str] | None = None, values: dict[str, str] | None = None) -> str:
-    """errors maps field -> error code (A2); values are the submitted (untrimmed) strings (A1)."""
-    errors, values = errors or {}, values or {}
-    rows = "".join(render("proposal.html", title=esc(p["title"]), brief=esc(p["brief"])) for p in PROPOSALS[brand["id"]])
-    msg = {f: LABELS["field_errors"][code] for f, code in errors.items()}
-    body = render(
-        "brand.html",
-        brand_id=brand["id"], name=esc(brand["name"]),
-        proposals=rows or render("proposals_empty.html"),
-        form_errors=render("form_errors.html") if errors else "",
-        title_value=esc(values.get("title", "")), brief_value=esc(values.get("brief", "")),
-        title_error=esc(msg.get("title", "")), brief_error=esc(msg.get("brief", "")),
-        title_invalid="true" if "title" in errors else "false",
-        brief_invalid="true" if "brief" in errors else "false",
-    )
-    title = brand["name"] if not errors else f'{LABELS["page_titles"]["form_error_prefix"]} · {brand["name"]}'
-    return page(title, body, brand_nav(brand["id"]))
+def brand_page(brand: str, title: str = "", brief: str = "", errors: dict[str, str] | None = None) -> str:
+    """Same composition as Handler.brand_page at CONTRACT_SHA."""
+    errors = errors or {}
+    messages = {k + "_error": html.escape(LABELS[errors[k]]) if k in errors else "" for k in ("title", "brief")}
+    nav = "".join(render("brand_nav_item.html", brand_id=html.escape(k), name=html.escape(n),
+                         current="page" if k == brand else "false") for k, n in BRANDS.items())
+    rows = "".join(render("proposal.html", title=html.escape(p["title"]), brief=html.escape(p["brief"]))
+                   for p in PROPOSALS[brand])
+    body = render("brand.html", brand_id=html.escape(brand), name=html.escape(BRANDS[brand]),
+                  proposals=rows or render("proposals_empty.html"),
+                  title_value=html.escape(title), brief_value=html.escape(brief),
+                  title_invalid=str("title" in errors).lower(), brief_invalid=str("brief" in errors).lower(),
+                  form_errors=render("form_errors.html", **messages) if errors else "", **messages)
+    return page(BRANDS[brand], body, 400 if errors else 200, nav)
 
 
-def error_page(code: int) -> str:
-    """No bindings and no brand nav: the body cannot carry brand or request data."""
-    return page(LABELS["page_titles"][f"error_{code}"], render(f"error_{code}.html"))
+def error_page(status: int) -> str:
+    body = render("error.html", status_code=status, heading=ERROR_HEADINGS[status], message=ERROR_MESSAGE)
+    return page(ERROR_HEADINGS[status], body, status)
 
 
 def inline_css() -> str:
@@ -138,81 +134,76 @@ def main(out: Path) -> int:
         if not ok:
             failures.append(msg)
 
-    # 1. Binding spec matches the templates exactly.
+    # 1. Templates use only contract bindings, and every binding they need.
     on_disk = {p.name for p in TPL.glob("*.html")}
-    check(on_disk == set(SPEC), f"template files match spec (extra={sorted(on_disk - set(SPEC))}, missing={sorted(set(SPEC) - on_disk)})")
-    for name, fields in SPEC.items():
-        if name in on_disk:
-            ids = set(Template((TPL / name).read_text(encoding="utf-8")).get_identifiers())
-            check(ids == set(fields), f"{name} bindings == {sorted(fields)}" + ("" if ids == set(fields) else f" (found {sorted(ids)})"))
+    check(on_disk == set(CONTRACT), f"template files == contract set (extra={sorted(on_disk - set(CONTRACT))}, missing={sorted(set(CONTRACT) - on_disk)})")
+    for name in sorted(on_disk & set(CONTRACT)):
+        ids = set(Template((TPL / name).read_text(encoding="utf-8")).get_identifiers())
+        check(ids <= set(CONTRACT[name]), f"{name} uses only contract bindings {sorted(CONTRACT[name])} (found {sorted(ids)})")
+        check(REQUIRED.get(name, set()) <= ids, f"{name} uses required bindings {sorted(REQUIRED.get(name, set()))}")
+    check(set(LABELS) == LABEL_KEYS and all(isinstance(v, str) for v in LABELS.values()), "labels.json is flat with exactly the four field codes")
 
-    # 2. Inline CSS is in sync and contains nothing string.Template would substitute.
+    # 2. Inline CSS in sync and free of '$'.
     css = inline_css()
     check("$" not in css, "static CSS contains no '$'")
     check(page_css_block((TPL / "page.html").read_text(encoding="utf-8")) == css, "page.html inline CSS in sync (run --write-css)")
 
-    # 3. Scenarios.
-    rfh, mkt = BRANDS
-    long_title = "عنوان " * 25  # 150 chars, over the 120 limit
+    # 3. Scenarios, composed exactly as server.py at CONTRACT_SHA.
+    long_title = "عنوان " * 25
     kept_brief = "موجز طويل يجب ألا يضيع <script>alert(1)</script> & \"quoted\" Royal Fit Hub"
     pages = {
         "brands.html": brands_page(),
-        "brand-drafts.html": brand_page(rfh),
-        "brand-empty.html": brand_page(mkt),
-        "brand-400-title.html": brand_page(rfh, {"title": "title_too_long"}, {"title": long_title, "brief": kept_brief}),
-        "brand-400-both.html": brand_page(mkt, {"title": "title_required", "brief": "brief_required"}, {"title": "   ", "brief": ""}),
+        "brand-drafts.html": brand_page("royal-fit-hub"),
+        "brand-empty.html": brand_page("maktab-almotakhasis"),
+        "brand-400-title.html": brand_page("royal-fit-hub", long_title, kept_brief, {"title": "title_too_long"}),
+        "brand-400-both.html": brand_page("maktab-almotakhasis", "   ", "", {"title": "title_required", "brief": "brief_required"}),
         "error-404-unknown.html": error_page(404),
         "error-404-inaccessible.html": error_page(404),
         "error-403.html": error_page(403),
         "error-400.html": error_page(400),
+        "error-503.html": error_page(503),
     }
-    for name, doc in pages.items():
-        check(not re.search(r"\$\{?[A-Za-z_]", doc.replace(css, "")), f"{name}: no unresolved placeholders")
+    body_only = {k: v.replace(css, "") for k, v in pages.items()}
+    for name, doc in body_only.items():
+        check(not re.search(r"\$\{?[A-Za-z_]", doc), f"{name}: no unresolved placeholders")
         check(doc.count("<h1") == 1, f"{name}: exactly one h1")
+        check(not re.search(r"</ul>\s*<li|<header[^>]*>(?:(?!<ul).)*<li", doc, re.S), f"{name}: nav items sit inside a list")
 
-    # A1/A2: preserved input and field errors
-    p400 = pages["brand-400-title.html"]
-    check(esc(kept_brief) in p400 and "<script>alert(1)" not in p400, "A1 brief preserved and escaped")
-    check(f'value="{esc(long_title)}"' in p400, "A1 title preserved (untrimmed, as submitted)")
+    # A1/A2: preserved input and field errors.
+    p400 = body_only["brand-400-title.html"]
+    check(html.escape(kept_brief) in p400 and "<script>alert(1)" not in p400, "A1 brief preserved and escaped")
+    check(f'value="{html.escape(long_title)}"' in p400, "A1 title preserved as submitted")
     check('aria-invalid="true" aria-describedby="title-error' in p400 and 'aria-invalid="false" aria-describedby="brief-error' in p400, "A2 only the failing field is marked invalid")
-    check(LABELS["field_errors"]["title_too_long"] in p400 and 'id="form-errors"' in p400, "A2 field message and error summary rendered")
-    check("<title>" + esc(LABELS["page_titles"]["form_error_prefix"]) in p400, "A1 page title announces the error")
-    both = pages["brand-400-both.html"]
-    check(both.replace(css, "").count('aria-invalid="true"') == 2, "A2 both fields marked when both fail")
-    check('id="form-errors"' not in pages["brand-drafts.html"], "no error summary on a clean render")
-
-    # F-03 / max_num_fields=2: the form submits exactly title and brief.
+    check(LABELS["title_too_long"] in p400 and 'id="form-errors"' in p400, "A2 labels.json message and focusable error summary rendered")
+    check(body_only["brand-400-both.html"].count('aria-invalid="true"') == 2, "A2 both fields marked when both fail")
+    check('id="form-errors"' not in body_only["brand-drafts.html"], "no error summary on a clean render")
     for name in ("brand-drafts.html", "brand-400-title.html"):
         form = re.search(r"<form.*?</form>", pages[name], re.S).group(0)
         names = re.findall(r'\sname="([^"]+)"', form)
-        check(sorted(names) == ["brief", "title"], f"{name}: form fields are exactly title, brief (got {names})")
+        check(sorted(names) == ["brief", "title"], f"{name}: form submits exactly title, brief (got {names})")
 
-    # A3: error pages — 404 identical for unknown/inaccessible; denial pages free of brand data.
+    # A3: generic errors — identical 404s, no brand data, no navigation, Arabic RTL.
     check(pages["error-404-unknown.html"] == pages["error-404-inaccessible.html"], "A3 unknown and inaccessible 404 are byte-identical")
-    brand_markers = [b[k] for b in BRANDS + [OTHER_TENANT_BRAND] for k in ("id", "name")] + ["/brands/"]
-    for name in ("error-404-unknown.html", "error-403.html", "error-400.html"):
-        leaked = [m for m in brand_markers if m in pages[name]]
+    markers = list(BRANDS) + list(BRANDS.values()) + list(OTHER_TENANT_BRAND) + ["/brands/"]
+    for name in ("error-404-unknown.html", "error-403.html", "error-400.html", "error-503.html"):
+        leaked = [m for m in markers if m in body_only[name]]
         check(not leaked, f"A3 {name} contains no brand data" + (f" (found {leaked})" if leaked else ""))
         check('lang="ar" dir="rtl"' in pages[name], f"A3 {name} is Arabic RTL")
-        check('class="brand-nav"' not in pages[name], f"A3 {name} has no brand navigation")
+        check("<ul></ul>" in body_only[name], f"A3 {name} renders an empty (hidden) brand nav")
 
-    # A4: empty state comes from the template.
-    check("لا توجد مسودات بعد" in pages["brand-empty.html"], "A4 empty state rendered from proposals_empty.html")
-
-    # A5: brand navigation and brand name.
-    nav = pages["brand-drafts.html"]
-    check('href="/brands/royal-fit-hub" aria-current="page"' in nav and 'href="/brands/maktab-almotakhasis" aria-current="false"' in nav, "A5 brand nav marks the current brand")
-    check(OTHER_TENANT_BRAND["name"] not in nav, "A5 brand nav lists only this tenant's brands")
-    check('<li aria-current="page"><bdi>Royal Fit Hub</bdi></li>' in nav, "A5 breadcrumb shows the brand name")
-    check('class="brand-nav"' not in pages["brands.html"], "A5 brand list page has no redundant brand nav")
-
-    # F-09: mixed-direction text isolated
-    check('<h3 dir="auto">' in nav and '<p class="proposal-brief" dir="auto">' in nav, "F-09 user text has dir=auto")
+    # A4 / A5
+    check("لا توجد مسودات بعد" in body_only["brand-empty.html"], "A4 empty state from proposals_empty.html")
+    nav = body_only["brand-drafts.html"]
+    check('href="/brands/royal-fit-hub" aria-current="page"' in nav and 'href="/brands/maktab-almotakhasis" aria-current="false"' in nav, "A5 nav marks the current brand")
+    check(OTHER_TENANT_BRAND[1] not in nav, "A5 nav lists only this tenant's brands")
+    check("<ul></ul>" in body_only["brands.html"], "A5 brand list page renders no brand nav")
+    check('<h1><bdi>Royal Fit Hub</bdi></h1>' in nav, "A5 brand name is the page heading")
+    check('<h3><bdi>' in nav and '<p class="proposal-brief"><bdi>' in nav and 'name="title" type="text" dir="auto"' in nav, "F-09 user text isolated (bdi in blocks, dir=auto in fields)")
 
     out.mkdir(parents=True, exist_ok=True)
     for name, doc in pages.items():
         (out / name).write_text(doc, encoding="utf-8")
-    print(f"\nrendered {len(pages)} pages to {out}")
+    print(f"\nrendered {len(pages)} pages to {out} (contract {CONTRACT_SHA[:7]})")
     print(f"{len(failures)} FAILED" if failures else "ALL PASSED")
     return 1 if failures else 0
 

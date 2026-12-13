@@ -62,13 +62,13 @@ Side-nav groups follow the lifecycle (Brand intelligence → … → Optimizatio
 ## 4. Routes
 
 ### Implemented by contract v1 (server-rendered, Arabic)
-Bindings and per-response composition: `integration.md` §2 (proposal v2, pending Codex). Templates staged in `ui/templates/`.
+Canonical bindings: `docs/FRONTEND_CONTRACTS.md` (PR #1); UI mapping in `integration.md` §2. Templates staged in `ui/templates/`.
 | Route | Body template |
 |---|---|
-| `GET /` | `brands.html` (+ `card.html`) |
-| `GET /brands/{brand_id}` | `brand.html` (+ `proposal.html` / `proposals_empty.html`, `brand_nav.html`) |
-| `POST /brands/{brand_id}/proposals` → 303 / validation 400 | 400 re-renders `brand.html` with submitted values and field errors |
-| 404 / 403 / malformed 400 | `error_404.html` / `error_403.html` / `error_400.html` — no bindings, no brand data |
+| `GET /` | joined `card.html` |
+| `GET /brands/{brand_id}` | `brand.html` (+ `proposal.html` / `proposals_empty.html`; nav from `brand_nav_item.html`) |
+| `POST /brands/{brand_id}/proposals` → 303 / validation 400 | 400 re-renders `brand.html` with submitted values, field errors and `form_errors.html` |
+| 400 / 403 / 404 / 503 | `error.html` — server constants only, no brand data, no nav |
 
 ### [proposed] next-phase routes — for Codex to accept, amend, or reject
 These map the contract's next-phase objects onto URLs. Names follow the contract's existing pattern (`/brands/{brand_id}/…`).
