@@ -92,3 +92,25 @@ jobs:
             node ui/tools/check_wp5_pages.cjs "$RUNNER_TEMP/$suite" "$RUNNER_TEMP/$suite-shots" "$axe"
             node ui/tools/check_pages.cjs "$RUNNER_TEMP/$suite/ar" "$RUNNER_TEMP/$suite-ar-shots" "$axe"
           done
+      - name: Check prototype shell entry point
+        env:
+          NODE_PATH: ${{ github.workspace }}/.github/wp3-browser/node_modules
+        run: |
+          python -m http.server --bind 127.0.0.1 --directory ui 8765 > "$RUNNER_TEMP/proto.log" 2>&1 &
+          trap 'kill $!' EXIT
+          node <<'JS'
+          const { chromium } = require("playwright");
+          (async () => {
+            const browser = await chromium.launch();
+            try {
+              const page = await browser.newPage();
+              await page.goto("http://127.0.0.1:8765/prototype/index.html#/");
+              const response = await page.evaluate(() => window.HM_SERVER.request("GET", "/"));
+              if (response.status !== 200 || !response.html.includes('lang="ar" dir="rtl"')) {
+                throw new Error("Prototype workspace failed to render its Arabic shell");
+              }
+            } finally {
+              await browser.close();
+            }
+          })().catch(error => { console.error(error); process.exitCode = 1; });
+          JS
