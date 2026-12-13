@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="$lang" dir="$dir">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>$title · مساحة التسويق</title>
+<title>$title · $workspace_name</title>
 <style>
 /* inline-css:start (generated from ui/static/tokens.css + ui/static/app.css by `python3 ui/tools/render_preview.py --write-css`; do not edit here) */
 /* Happiness Marketing — design tokens (working identity v0.1).
@@ -616,12 +617,12 @@ progress[data-state="cancelled"] { accent-color: var(--warning); }
 </style>
 </head>
 <body>
-<a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
-<aside class="data-banner" aria-label="وضع البيانات">بيئة تطوير محلية — بيانات تجريبية، ليست نتائج فعلية</aside>
+<a class="skip-link" href="#main">$skip_label</a>
+<aside class="data-banner" aria-label="$mode_label">$mode_note</aside>
 <header class="topbar">
-  <a class="logo" href="/"><span class="logo-mark" aria-hidden="true">✦</span><span>مساحة التسويق</span></a>
+  <a class="logo" href="/"><span class="logo-mark" aria-hidden="true">✦</span><span>$workspace_name</span></a>
   <span class="topbar-spacer"></span>
-  <nav class="brand-nav" aria-label="تبديل البراند"><span class="brand-nav-label">البراند:</span><ul>$brand_nav</ul></nav>
+  <nav class="brand-nav" aria-label="$switch_brand"><span class="brand-nav-label">$brand_label</span><ul>$brand_nav</ul></nav>
 </header>
 <main id="main" tabindex="-1">
 <div class="page">

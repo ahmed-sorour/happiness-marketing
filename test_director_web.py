@@ -231,3 +231,33 @@ class ApplicationTest(unittest.TestCase):
         self.assertEqual(model["node_rows"][0]["attempt_number"],1)
         self.assertIn("سقف",model["run_notice"])
         self.assertNotIn("قبل المحاولة الأولى",model["run_notice"])
+
+    def test_cli_starts_worker_and_serves_workspace(self):
+        import socket
+        import subprocess
+        import sys
+        import time
+
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1",0))
+            port = sock.getsockname()[1]
+        process = subprocess.Popen([sys.executable, "server.py", "--db", str(self.path),
+                                    "--port", str(port)], stderr=subprocess.PIPE)
+        try:
+            for _ in range(100):
+                if process.poll() is not None:
+                    self.fail(process.stderr.read().decode())
+                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=1)
+                try:
+                    conn.request("GET", self.proposal + "/execution-plan")
+                    self.assertEqual(conn.getresponse().status,200)
+                    break
+                except ConnectionRefusedError:
+                    time.sleep(0.05)
+                finally:
+                    conn.close()
+            else:
+                self.fail("CLI did not start")
+        finally:
+            process.terminate()
+            process.communicate(timeout=5)

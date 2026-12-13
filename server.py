@@ -9,6 +9,7 @@ from urllib.parse import parse_qs
 
 import director_web
 from director_worker import Worker
+from page_locale import SHELL
 import lifecycle
 import proposal_view
 import store
@@ -52,14 +53,6 @@ def render(template_name, **fields):
         fields = {**labels, **fields}
     path = UI / f"{template_name}.html"
     source = path.read_text(encoding="utf-8") if path.exists() else DEFAULTS[template_name]
-    if template_name == "page" and fields.pop("english_shell", False):
-        # Translate only trusted shell markup, before inserting brand names or proposal content.
-        for arabic,english in (
-                ('lang="ar" dir="rtl"', 'lang="en" dir="ltr"'),
-                ("مساحة التسويق","Marketing workspace"),("تخطَّ إلى المحتوى","Skip to content"),
-                ("وضع البيانات","Data mode"),("بيئة تطوير محلية — بيانات تجريبية، ليست نتائج فعلية","Local development · synthetic data"),
-                ("تبديل البراند","Switch brand"),("البراند:","Brand:")):
-            source = source.replace(arabic,english)
     # Supply slots missing from the original flat templates until #4 lands.
     slots = Template(source).get_identifiers()
     if template_name == "proposal_page" and "execution_items" not in slots:
@@ -95,7 +88,7 @@ class Handler(BaseHTTPRequestHandler):
     server: WorkspaceServer
 
     def page(self, title, body, status=200, nav=""):
-        data = render("page", english_shell=self.server.lang=="en", title=escape(title), body=body, brand_nav=nav).encode()
+        data = render("page", **SHELL[self.server.lang], title=escape(title), body=body, brand_nav=nav).encode()
         self.send_response(status)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
@@ -320,7 +313,7 @@ if __name__ == "__main__":
     args.db = args.db or str(ROOT / ".local" / filename)
     store.initialize(args.db, args.tenant)
     server = WorkspaceServer(("127.0.0.1", args.port), args.db, args.tenant, lang=args.lang)
-    worker = Worker(args.db, args.tenant, lang=args.lang)
+    worker = Worker(args.db, args.tenant)
     worker.start()
     try:
         server.serve_forever()
