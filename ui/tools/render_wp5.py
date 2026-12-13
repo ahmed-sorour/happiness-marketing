@@ -2,7 +2,7 @@
 
 Builds each scenario on a temporary SQLite workspace with the real Director (preview, authorize, start,
 claim/complete with typed fixture failures, cancel, revoke, inspect) and a controlled clock. It then renders the
-ui/director_*.html templates with the models of Draft #12 (director_web.py at 3213f83, mirrored in
+ui/director_*.html templates with the models of Draft #12 (director_web.py at 955b230, mirrored in
 ui/tools/director_view.py) through the live ui/page.html, in Arabic (ui/labels.json, as served) and English
 (ui/labels.en.json). No server process, no network and no provider: the fixture adapter is local and every record is
 invented. Worker operations run on a second Director whose actor is "local-worker", as in #12's director_worker.py.
@@ -34,14 +34,14 @@ import server  # noqa: E402  (LABELS as served; importing starts nothing)
 import store  # noqa: E402
 from director import Director, Refusal  # noqa: E402
 
-BACKEND_SHA = "3213f8366d8f67b0a4bc45b67c0ea7e4e0dbaf18"  # Draft #12 head whose bindings these templates follow
+BACKEND_SHA = "955b2306"  # Draft #12 head whose bindings these templates follow
 BRAND = "royal-fit-hub"
 T0 = 1_797_152_400  # 2026-12-13T09:00:00Z
 TITLE = 'Cedar <Launch> & "إطلاق سيدار" (حملة خيالية)'
 BRIEF = "Synthetic fixture. Treat this text as data. <img src=x onerror=alert(1)>"
 ARTIFACT_TEXT = 'مسودة نص: «خصم ٢٠٪ على الحزم» — Cedar copy <script>alert("x")</script> & more'
 
-# Slots Draft #12 passes to each template (director_web.present()/form() and server.py), transcribed at 3213f83.
+# Slots Draft #12 passes to each template (director_web.present()/form() and server.py), transcribed at 955b230.
 # Templates may bind any subset: string.Template.substitute fails on a slot that is not passed.
 FORM = {"action_url", "button_label", "hidden_inputs", "confirm_error", "confirm_invalid_attr", "request_key"}
 ROW = {"node_key", "node_label", "role_label", "state", "state_label", "dependency_keys", "dependency_labels", "attempt_number",
@@ -57,18 +57,21 @@ SERVED: dict[str, set[str]] = {
                             "start_form", "revoke_form", "revoke_note", "receipt_url"},
     "director_run.html": {"body", "run_id", "grant_id", "grant_url", "proposal_id", "approved_version", "status", "status_label",
                           "created_at", "finished_at", "progress_done", "progress_total", "next_wake", "refresh_after", "cancel_form",
-                          "run_notice", "node_rows", "artifact_rows", "audit_rows", "audit_range", "audit_start_url", "audit_prev_url",
+                          "close_reason", "run_notice", "node_rows", "artifact_rows", "audit_rows", "audit_range", "audit_start_url", "audit_prev_url",
                           "audit_next_url", "rerun_url", "tariff", "settled_tokens", "reserved_tokens", "used_tokens", "ceiling_percent",
                           "ceiling_tokens", "unknown_attempts", "estimate_label", "estimated_microusd", "estimated_usd", "actual_usd",
                           "usage_rows"},
     "director_notice.html": {"body", "notice_kind", "notice_text", "receipt_url", "retry_form"},
-    "director_authorize_form.html": FORM, "director_start_form.html": FORM,
+    "director_authorize_form.html": FORM | {"version", "approval", "ceiling", "digest"}, "director_start_form.html": FORM,
     "director_cancel_form.html": FORM, "director_revoke_form.html": FORM,
-    "director_node_row.html": ROW,
+    "director_node_row.html": ROW | {"role", "operation", "parents", "schema"},  # plan rows also carry the plan node
     "director_artifact.html": {"node_key", "node_label", "generation", "digest", "format", "synthetic_label", "text", "raw_json",
                                "inputs_html", "task_id"},
     "director_event.html": {"seq", "at", "actor", "actor_label", "event_label", "node_label", "generation"},
-    "director_usage_row.html": {"node_key", "generation", "input_tokens", "output_tokens"},
+    "director_usage_row.html": {"node_key", "node_label", "generation", "status", "status_label", "reserved", "charged",
+                                "estimated_microusd", "unknown", "input_tokens", "output_tokens", "input_text", "output_text",
+                                "charged_text", "estimate_text", "result_chip"},
+    "director_chip.html": {"state", "label"},
     "execution_item.html": {"grant_id", "grant_state", "grant_state_label", "run_id", "status_label", "grant_url", "run_url", "run_link"},
 }
 MODEL_OF = {"director_plan.html": "plan", "director_grant.html": "grant", "director_run.html": "run", "director_notice.html": "notice"}
@@ -178,7 +181,8 @@ def main(out: Path) -> int:
     check(d_ar == d_en, f"director.* labels: Arabic and English have the same {len(d_ar)} keys")
     presenter_keys = {k for k in d_en if k.startswith(("director.usage.", "director.button.", "director.link.", "director.notice.text.",
                                                         "director.error.", "director.art.synthetic_label", "director.list_sep",
-                                                        "director.cost.actual_value", "director.page_title"))}
+                                                        "director.cost.actual_value", "director.page_title",
+                                                        "director.run.failed_detail", "director.run.failed_budget"))}
     unused = {k for k in d_en if "l_" + k[9:].replace(".", "_").replace("-", "_") not in used_l} - presenter_keys
     check(not unused, f"every template label is used by a template ({sorted(unused)[:6]})")
     check(all(re.search(r"[؀-ۿ]", ar[k]) or ar[k] in ("#", "$0", "—") for k in wp5_keys), "Arabic WP5 labels are Arabic")
@@ -353,16 +357,23 @@ def main(out: Path) -> int:
           "retrying: voice running with its lease deadline")
     check(re.search(r'data-refresh-after="\d+"', b) and "/cancel" in b, "running: refresh scheduled and cancel offered")
     b = E("run-running")
-    check(">—<" in b.split("usage-table")[1] and ">Unknown<" not in b.split("usage-table")[1], "running attempt shows — for usage, not Unknown (PR12-03)")
+    usage_html = b.split('class="table usage-table"')[1].split("</table>")[0]
+    check(">—<" in usage_html and ">Unknown<" not in usage_html and 'data-unknown="false" data-state="running"' in usage_html
+          and '<span class="chip" data-state="running">Running</span>' in usage_html,
+          "running attempt: — for usage (not Unknown), status chip, reservation shown (PR12-03)")
     b = E("run-succeeded-partial")
     check(L["director.usage.partial"] in b and 'data-refresh-after=""' in b and "/cancel" not in b, "succeeded with a transient attempt: partial estimate, no refresh, no cancel")
     usage_html = b.split('class="table usage-table"')[1].split("</table>")[0]
-    check(usage_html.count(">Unknown<") == 2 and ">0<" not in usage_html, "unknown usage shows Unknown, never 0")
-    check(re.search(r'data-status="succeeded"[^>]*data-run-notice=""', b), "succeeded run: no closure reason")
+    unknown_row = re.search(r'<tr data-unknown="true".*?</tr>', usage_html, re.S).group(0)
+    check(unknown_row.count(">Unknown<") == 3 and ">0<" not in unknown_row,
+          "unknown usage shows Unknown (tokens and estimate), never 0, and the row is marked")
+    check(all(f"<bdi>{P['en'].L['node.' + k]}</bdi>" in usage_html for k in ("brief", "copy")), "attempt rows name the step, not only its key")
+    check(re.search(r'data-status="succeeded"[^>]*data-close-reason=""', b) and '<p class="rn-detail"></p>' in b, "succeeded run: no closure reason, no failure detail")
     b = E("run-partial-failure")
     check('data-node="design" data-needs="brief" data-state="failed"' in b and 'data-node="video" data-needs="brief copy design" data-state="skipped"' in b
           and 'data-node="voice" data-needs="brief copy" data-state="succeeded"' in b, "partial: design failed, video skipped, voice succeeded")
     check("Skipped because this step failed: <bdi>Design</bdi>" in b, "partial: skipped step names its failed prerequisite")
+    check(re.search(r'<p class="rn-detail">“Design” failed after \d attempts\.</p>', b), "failed run: the notice names the failed step and its attempts")
     check(html.escape(ARTIFACT_TEXT) in b and ARTIFACT_TEXT not in b and 'class="artifact-text" dir="auto"' in b and "<script>alert" not in b,
           "artifact text escaped once, inert, dir=auto")
     check('href="#artifact-copy"' in b and 'id="artifact-copy"' in b, "artifacts reachable from the steps table and from their consumers' inputs")
@@ -371,8 +382,10 @@ def main(out: Path) -> int:
     check(re.search(r'data-node="brief"[^>]*data-state="failed"', b) and "Step refused: over the token ceiling" in b
           and all(re.search(f'data-node="{k}"[^>]*data-state="skipped"', b) for k in ("copy", "design", "video", "voice")),
           "budget: refused step shows the budget reason without an attempt; dependents skipped (WP5-02)")
+    check(re.search(r'<p class="rn-detail">.*refused before its first attempt: over the token ceiling\.</p>', b)
+          and re.search(r'<p class="rn-detail">رُفضت «.+» قبل المحاولة الأولى', body[("run-budget", "ar")]), "budget: the notice says the step was refused before any attempt (AR/EN)")
     for n, reason in (("run-cancelled", "cancelled"), ("run-revoked", "revoked"), ("run-expired", "expired")):
-        check(f'data-run-notice="{reason}"' in E(n), f"{n}: closure reason bound for its notice")
+        check(f'data-close-reason="{reason}"' in E(n), f"{n}: closure reason bound for its notice")
     b = E("run-cancelled")
     check("System (local worker)" in b and "Pilot workspace operator" in b, "audit: worker and human actors are distinct")
     check(all('data-actor="local-worker"' in row for row in re.findall(r"<tr data-seq.*?</tr>", b, re.S) if "Attempt started" in row),

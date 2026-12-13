@@ -1,7 +1,8 @@
 # WP5 Director templates: overlay on Draft #12 (owner: Claude)
 
 **Status: prepared, not wired.**
-- The templates bind the named slots that Draft #12 (`backend/wp5-director-app` at `3213f83`) passes to `director_*` and `execution_item`.
+- The templates bind the named slots that Draft #12 (`backend/wp5-director-app` at `955b230`) passes to `director_*` and `execution_item`.
+- First staged against `3213f83`. `955b230` localized `run_notice` (the raw token moved to `close_reason`), added status, chip, charged and estimate fields to usage rows, and added the `director_chip` partial. The overlay follows all three.
 - Nothing here changes `server.py`, `director_web.py`, the worker or CI.
 - When #12 merges, the overlay goes live with **one binding added by Codex** (R1, §4). Without that binding, every label slot is unbound and `string.Template.substitute` raises `KeyError: 'l_…'`. This was reproduced on #12 (§3).
 
@@ -19,6 +20,7 @@ Everything shown is synthetic. Every Director page carries a non-dismissable syn
   - `director_notice`, the body for 409, 403 and 503 command outcomes.
 - **Partials:**
   - rows: `director_node_row` (used on both the plan and the run), `director_artifact`, `director_event`, `director_usage_row`;
+  - `director_chip`, which #12 renders into each usage row's `result_chip`;
   - forms: `director_{authorize,start,cancel,revoke}_form`;
   - proposal page: `execution_item`.
 - **Slots.** Names and escaping follow #12's `present()`:
@@ -27,8 +29,8 @@ Everything shown is synthetic. Every Director page carries a non-dismissable syn
 - **Unused #12 slots.** #12's fallback `$body` is never bound. Neither are the slots carrying Arabic text that #12 hard-codes (`button_label`, `notice_text`, `revoke_note`, `synthetic_label`).
 - **Labels.** Template prose comes from `$l_*` labels (§2).
 - **Conditional copy without template logic.** Text that depends on state comes from labels switched by `data-*` attributes and CSS, the same pattern as WP3's `.when-approved`. Hidden alternatives are `display: none`, so assistive technology does not read them. This covers:
-  - the closure reason (`data-run-notice`);
-  - the run outcome (`data-status`);
+  - the closure reason (`data-close-reason`);
+  - the run outcome (`data-status`). On a failed run, #12's localized `run_notice` (which step failed, after how many attempts, or that the ceiling refused it) is shown under the outcome;
   - the receipt state (`data-grant-state`);
   - the notice kind (`data-notice`);
   - optional links with an empty URL (`a[href=""]`);
@@ -43,20 +45,22 @@ Everything shown is synthetic. Every Director page carries a non-dismissable syn
   - In `ui/labels.json` they override #12's built-in Arabic defaults, because `server.py` already runs `director_web.LABELS.update(LABELS)`.
 - **Template labels** are `director.*`. A template sees each as `$l_<key without "director." with . and - → _>`. They are plain text, escaped once.
 - **Presenter labels** are `director.usage.*`, `director.button.*`, `director.link.*`, `director.notice.text.*`, `director.error.invalid_ceiling`, `director.list_sep`, `director.art.synthetic_label`, `director.cost.actual_value` and `director.page_title`. They replace strings that #12 hard-codes in Arabic in its models (R3).
+- `director.run.failed_detail` and `director.run.failed_budget` (with `{step}` and `{n}`) and `director.usage.unknown` are already read from the catalog by #12 at `955b230`. Its `label()` now prefers a `director.`-prefixed key over the unprefixed one; no key in either catalog collides.
 - **Catalogs:**
   - `ui/labels.json` holds Arabic, as served. The 36 WP3 keys are unchanged; WP5 keys are added only.
   - `ui/labels.en.json` holds English for every WP5 key. It is new.
   - `render_wp5.py` checks that both catalogs have the same `director.*` keys, that every template label is used, and that each model-label group is complete.
-- **Reference presenter.** `ui/tools/director_view.py` mirrors #12's models field for field. It differs only where R1, R3 and PR12-03 ask #12 to change, and `render_wp5.py` asserts that its models carry exactly #12's keys.
+- **Reference presenter.** `ui/tools/director_view.py` mirrors #12's models field for field. It differs only where R1 and R3 ask #12 to change, and `render_wp5.py` asserts that its models carry exactly the keys in `SERVED`.
+- **`SERVED` is verified, not only transcribed.** With `--label-fields`, `check_wp5_server.py` records the fields #12 passes to each template over its whole suite and requires them to equal `SERVED` exactly.
 
 ## 3. Validation against #12's served-state matrix
 
 `python3 ui/tools/check_wp5_server.py REPO OUT --ui ui [--label-fields]` copies a checkout and overlays this `ui/`. It runs the backend suite and #12's `test_director_web.ApplicationTest.test_served_browser_states`, then checks every served page. `--label-fields` stands in for R1.
 
-| Run on #12 `3213f83` with this overlay | Result |
+| Run on #12 `955b230` with this overlay | Result |
 | --- | --- |
-| Without R1 | Backend suite `FAILED (errors=5)`; served-state matrix fails with `KeyError: 'l_auth_a…'` in `director_authorize_form`. No page renders. |
-| With R1 (`--label-fields`) | Backend suite: 32 tests OK. Served matrix: OK, 16 pages (preview, invalid ceiling, active grant, 503, running, retrying, succeeded with a partial estimate, three audit pages, budget denial, cancelled, partial failure, expired, revoked, stale). Per-page checks: one h1 and one view title, no unbound slot, overlay banner, no fallback body, focus only on notices. |
+| Without R1 | Backend suite fails; served-state matrix fails with `KeyError: 'l_…'`. No page renders. |
+| With R1 (`--label-fields`) | Backend suite: 32 tests OK. Served matrix: OK, 16 pages (preview, invalid ceiling, active grant, 503, running, retrying, succeeded with a partial estimate, three audit pages, budget denial, cancelled, partial failure, expired, revoked, stale). Per-page checks: one h1 and one view title, no unbound slot, overlay banner, no fallback body, focus only on notices. The slots #12 passes equal `SERVED` for all 14 templates. |
 | Browser checks on those 16 served pages | `check_wp5_pages.cjs`: 434 passed, 0 failed. `check_pages.cjs` (the CI loop #12 adds): 176 passed, 0 failed, including axe WCAG 2.2 AA at 1280 and 390. |
 
 ## 4. Requests to Codex (#12)
@@ -77,8 +81,7 @@ For English, the catalog is chosen per request. Whether that comes from an opera
 | Model field | Label key |
 | --- | --- |
 | `estimate_label` | `director.usage.estimate` / `director.usage.partial` |
-| unknown tokens | `director.usage.unknown` |
-| tokens of a still-running attempt | `director.usage.pending` (“—”; PR12-03) |
+| `estimate_text`'s `µUSD` unit (minor; it is shown left-to-right) | a unit label, if wanted |
 | `actual_usd` | `director.cost.actual_value` |
 | `synthetic_label` | `director.art.synthetic_label` |
 | `button_label` | `director.button.*` |
@@ -88,12 +91,11 @@ For English, the catalog is chosen per request. Whether that comes from an opera
 | the `", "` joining `dependency_labels` | `director.list_sep` («، » in Arabic) |
 | `inputs_html` link text, which shows node keys today | node labels |
 
-The overlay already avoids the strings it can (buttons, notices, synthetic chip). Those that reach the page are `estimate_label`, the usage tokens, the link texts, the separator and the ceiling error.
+The overlay already avoids the strings it can (buttons, notices, synthetic chip). Those that reach the page are `estimate_label`, the link texts, the separator and the ceiling error. Unknown usage and the failed-run detail are read from the catalog since `955b230`.
 
 **R4 — fields to add later.** These are optional: the overlay does not bind them yet, so nothing breaks.
 - `proposal_url` on the grant model. Today the receipt's breadcrumb cannot link to the proposal.
 - `proposal_title` on the run model.
-- `node_label`, `status`/`status_label`, `reserved`/`charged` and `estimated_microusd` per usage row (PR12-03).
 - A finer `ceiling_percent`. Integer division shows 0% for 678 of 100,000 tokens.
 
 **R5 — proposal page.** #12 appends `$execution_items` to `proposal_page` when the slot is missing. After #12 merges, the overlay adds the slot inside a titled section. Adding it now would break `main`, where `proposal_view` does not pass it.
@@ -111,20 +113,21 @@ The overlay already avoids the strings it can (buttons, notices, synthetic chip)
 
 Generated from the templates and from `SERVED` in `ui/tools/render_wp5.py`, which transcribes #12's slots. `$l_*` label slots are not listed.
 
-| Template | Slots bound (all served by #12 at `3213f83`) | #12 slots left unused |
+| Template | Slots bound (all served by #12 at `955b230`) | #12 slots left unused |
 | --- | --- | --- |
 | `director_artifact.html` | `digest`, `format`, `generation`, `inputs_html`, `node_key`, `node_label`, `raw_json`, `task_id`, `text` | `synthetic_label` |
-| `director_authorize_form.html` | `action_url`, `confirm_error`, `confirm_invalid_attr`, `hidden_inputs` | `button_label`, `request_key` |
+| `director_authorize_form.html` | `action_url`, `confirm_error`, `confirm_invalid_attr`, `hidden_inputs` | `approval`, `button_label`, `ceiling`, `digest`, `request_key`, `version` |
 | `director_cancel_form.html` | `action_url`, `hidden_inputs` | `button_label`, `confirm_error`, `confirm_invalid_attr`, `request_key` |
+| `director_chip.html` | `label`, `state` | — |
 | `director_event.html` | `actor`, `actor_label`, `at`, `event_label`, `generation`, `node_label`, `seq` | — |
 | `director_grant.html` | `actor_label`, `approval_id`, `approved_version`, `attempt_limit`, `ceiling_tokens`, `digest`, `expires_at`, `grant_id`, `grant_state`, `grant_state_label`, `issued_at`, `proposal_title`, `revoke_form`, `run_link`, `start_form` | `body`, `receipt_url`, `revoke_note` |
-| `director_node_row.html` | `artifact_url`, `attempt_number`, `blocked_by_label`, `dependency_keys`, `dependency_labels`, `failure_reason_label`, `last_result`, `last_result_label`, `lease_deadline`, `max_attempts`, `next_attempt_at`, `node_key`, `node_label`, `role_label`, `state`, `state_label`, `task_id` | — |
+| `director_node_row.html` | `artifact_url`, `attempt_number`, `blocked_by_label`, `dependency_keys`, `dependency_labels`, `failure_reason_label`, `last_result`, `last_result_label`, `lease_deadline`, `max_attempts`, `next_attempt_at`, `node_key`, `node_label`, `role_label`, `state`, `state_label`, `task_id` | `operation`, `parents`, `role`, `schema` |
 | `director_notice.html` | `notice_kind`, `receipt_url`, `retry_form` | `body`, `notice_text` |
 | `director_plan.html` | `approval_id`, `approved_version`, `attempt_limit`, `authorize_form`, `ceiling_error`, `ceiling_invalid_attr`, `ceiling_tokens`, `ceiling_value`, `digest`, `grant_link`, `lease_seconds`, `lifetime_minutes`, `node_rows`, `proposal_id`, `proposal_title` | `body`, `ceiling_form`, `confirm_error`, `confirm_invalid_attr`, `notice`, `receipt_url`, `versions` |
 | `director_revoke_form.html` | `action_url`, `hidden_inputs` | `button_label`, `confirm_error`, `confirm_invalid_attr`, `request_key` |
-| `director_run.html` | `actual_usd`, `artifact_rows`, `audit_next_url`, `audit_prev_url`, `audit_range`, `audit_rows`, `audit_start_url`, `cancel_form`, `ceiling_percent`, `ceiling_tokens`, `created_at`, `estimate_label`, `estimated_microusd`, `estimated_usd`, `finished_at`, `grant_id`, `grant_url`, `next_wake`, `node_rows`, `progress_done`, `progress_total`, `proposal_id`, `refresh_after`, `rerun_url`, `reserved_tokens`, `run_id`, `run_notice`, `settled_tokens`, `status`, `status_label`, `tariff`, `unknown_attempts`, `usage_rows`, `used_tokens` | `approved_version`, `body` |
+| `director_run.html` | `actual_usd`, `artifact_rows`, `audit_next_url`, `audit_prev_url`, `audit_range`, `audit_rows`, `audit_start_url`, `cancel_form`, `ceiling_percent`, `ceiling_tokens`, `close_reason`, `created_at`, `estimate_label`, `estimated_microusd`, `estimated_usd`, `finished_at`, `grant_id`, `grant_url`, `next_wake`, `node_rows`, `progress_done`, `progress_total`, `proposal_id`, `refresh_after`, `rerun_url`, `reserved_tokens`, `run_id`, `run_notice`, `settled_tokens`, `status`, `status_label`, `tariff`, `unknown_attempts`, `usage_rows`, `used_tokens` | `approved_version`, `body` |
 | `director_start_form.html` | `action_url`, `hidden_inputs` | `button_label`, `confirm_error`, `confirm_invalid_attr`, `request_key` |
-| `director_usage_row.html` | `generation`, `input_tokens`, `node_key`, `output_tokens` | — |
+| `director_usage_row.html` | `charged_text`, `estimate_text`, `generation`, `input_text`, `node_key`, `node_label`, `output_text`, `result_chip`, `status`, `unknown` | `charged`, `estimated_microusd`, `input_tokens`, `output_tokens`, `reserved`, `status_label` |
 | `execution_item.html` | `grant_id`, `grant_state`, `grant_state_label`, `grant_url`, `run_link` | `run_id`, `run_url`, `status_label` |
 
 ## 6. Fixture scenarios (`render_wp5.py`)

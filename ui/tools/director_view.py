@@ -1,6 +1,6 @@
 """Reference fixture presenter for the WP5 Director templates (not served).
 
-Mirrors the models and the template binding of Draft #12's director_web.py at 3213f83 (plan, grant, run,
+Mirrors the models and the template binding of Draft #12's director_web.py at 955b230 (plan, grant, run,
 notice, execution history, forms, present()), field for field, on the merged WP4 service (director.py at
 22e83f2). It differs from #12 only where #12 is asked to change (ui/docs/wp5-templates.md §4):
 
@@ -63,7 +63,8 @@ class Presenter:
         return f"{Presenter.keys:032x}"
 
     def label(self, group, key):
-        return self.L.get(group + "." + key, key) if key else ""
+        # As director_web.label() at 955b230: a director.-prefixed key wins over the unprefixed one.
+        return self.L.get("director." + group + "." + key, self.L.get(group + "." + key, key)) if key else ""
 
     def text(self, key, **values):
         out = self.L[key]
@@ -94,17 +95,39 @@ class Presenter:
         settled = sum(a["charged"] for a in attempts)
         unknown = sum(a["status"] != "running" and a["input_tokens"] is None for a in attempts)
 
-        def tokens(a, field):
-            if a[field] is not None:
-                return a[field]
-            return self.L["director.usage.pending"] if a["status"] == "running" else self.L["director.usage.unknown"]
+        def attempt(a):
+            running = a["status"] == "running"
+            missing = "—" if running else self.L["director.usage.unknown"]
+
+            def measured(column):
+                return missing if a[column] is None else a[column]
+            estimate = a["estimated_microusd"]
+            return dict(node_key=a["node"], node_label=self.label("node", a["node"]), generation=a["generation"],
+                        status=a["status"], status_label=self.label("as", a["status"]), reserved=a["reserved"],
+                        charged=a["charged"], estimated_microusd=estimate, unknown=not running and a["input_tokens"] is None,
+                        input_tokens=measured("input_tokens"), output_tokens=measured("output_tokens"),
+                        input_text=measured("input_tokens"), output_text=measured("output_tokens"),
+                        charged_text=a["reserved"] if running else a["charged"],
+                        estimate_text=missing if estimate is None else f"{estimate} µUSD")
         return dict(settled_tokens=settled, reserved_tokens=reserved, used_tokens=settled + reserved,
                     ceiling_percent=100 * (settled + reserved) // ceiling, ceiling_tokens=ceiling, unknown_attempts=unknown,
                     estimate_label=self.L["director.usage.partial" if unknown else "director.usage.estimate"],
                     estimated_microusd=estimate, estimated_usd=f"{estimate // 1000000}.{estimate % 1000000:06d}",
                     actual_usd=self.L["director.cost.actual_value"],
-                    usage_rows=[dict(node_key=a["node"], generation=a["generation"], input_tokens=tokens(a, "input_tokens"),
-                                     output_tokens=tokens(a, "output_tokens")) for a in attempts])
+                    usage_rows=[attempt(a) for a in attempts])
+
+    def terminal_notice(self, status, close_reason, rows):
+        """As director_web.terminal_notice() at 955b230."""
+        if close_reason:
+            return self.label("ev", "close." + close_reason)
+        if status != "failed":
+            return ""
+        out = []
+        for row in rows:
+            if row["state"] == "failed":
+                key = "director.run.failed_budget" if row["attempt_number"] == 0 else "director.run.failed_detail"
+                out.append(self.L[key].format(step=row["node_label"], n=row["attempt_number"]))
+        return " ".join(out)
 
     def run_model(self, d, key, cursor=0, limit=50):
         data = d.inspect(key, cursor, limit)
@@ -166,7 +189,7 @@ class Presenter:
             progress_done=sum(r["state"] == "succeeded" for r in rows), progress_total=len(rows),
             next_wake=utc(data["next_wake"]), refresh_after=max(0, data["next_wake"] - int(d.clock())) if active else "",
             cancel_form=self.form(url + "/cancel", self.text("director.button.cancel", id=key), {"request_key": self.key("cancel")}) if active else "",
-            run_notice=reasons.get(None, ""), node_rows=rows, artifact_rows=items, audit_rows=events,
+            close_reason=reasons.get(None, ""), run_notice=self.terminal_notice(run["status"], reasons.get(None, ""), rows), node_rows=rows, artifact_rows=items, audit_rows=events,
             audit_range=f'{events[0]["seq"]}–{events[-1]["seq"]}' if events else "", audit_start_url=page(0) if cursor else "",
             audit_prev_url=page(max(0, cursor - limit)) if cursor else "", audit_next_url=page(data["next_cursor"]) if len(events) == limit else "",
             rerun_url=f"{base}/proposals/{plan['proposal']}/execution-plan" if not active else "", tariff=data["tariff"],
@@ -253,5 +276,12 @@ class Presenter:
         slots = bindings(model)
         for name, partial in PARTIALS.items():
             if name in model:
-                slots[name] = "".join(self.render(partial, **bindings(row)) for row in model[name])
+                rows = []
+                for row in model[name]:
+                    fields = bindings(row)
+                    if name == "usage_rows":
+                        fields["unknown"] = str(row["unknown"]).lower()
+                        fields["result_chip"] = self.render("director_chip", state=fields["status"], label=fields["status_label"])
+                    rows.append(self.render(partial, **fields))
+                slots[name] = "".join(rows)
         return self.render(template, body="", **slots)

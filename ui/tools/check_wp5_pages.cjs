@@ -86,13 +86,13 @@ const check = (ok, msg) => { console.log((ok ? "PASS " : "FAIL ") + msg); ok ? p
             top: first ? others.every((o) => o.top >= first.top - 1) : false,
           };
           out.artifactsAuto = [...document.querySelectorAll(".artifact-text")].every((e) => e.getAttribute("dir") === "auto");
-          out.labelled = [...document.querySelectorAll(".node-table td, .audit-table td")].every((td) => td.dataset.label);
+          out.labelled = [...document.querySelectorAll(".node-table td, .audit-table td, .usage-table td")].every((td) => td.dataset.label);
           out.audit = [...document.querySelectorAll(".audit-table tbody tr[data-seq]")].map((t) => +t.dataset.seq);
         }
         const shown = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length > 0).length;
         const live = q("#run-live"), grantView = q('[data-view="grant"]'), noticeView = q('[data-view="notice"]');
         if (live) {
-          const status = live.dataset.status, reason = live.dataset.runNotice;
+          const status = live.dataset.status, reason = live.dataset.closeReason;
           out.notices = { status, reason, rn: shown(".rn"), rc: shown(".rc"),
             want: status === "running" ? 0 : 1, wantRc: status === "cancelled" ? 1 : 0 };
         }

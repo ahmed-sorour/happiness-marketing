@@ -556,7 +556,7 @@ pre.raw { background: var(--ink-900); color: #f1f2f6; padding: var(--space-3) va
 .metric[data-partial="true"] { border-style: dashed; border-color: var(--warning); }
 .table tfoot td, .table tfoot th { font-weight: 700; background: var(--ink-50); border-block-start: 1px solid var(--ink-300); }
 .table td.n, .table th.n { text-align: end; }
-.usage-table tr[data-unknown="true"] td { background: var(--warning-subtle); }
+.usage-table tr[data-unknown="true"] :is(th, td) { background: var(--warning-subtle); }
 .pager { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .director-executions .list-item { justify-content: flex-start; flex-wrap: wrap; align-items: center; }
 @media (max-width: 599px) {
@@ -566,14 +566,16 @@ pre.raw { background: var(--ink-900); color: #f1f2f6; padding: var(--space-3) va
   .director .metric .kv { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3); }
   .director .metric .kv dd { margin: 0; }
   /* Steps, attempts and audit as stacked blocks on phones, with labels from data-label. */
-  .node-table thead, .audit-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .node-table thead, .audit-table thead, .usage-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .node-table, .node-table tbody, .node-table tr, .node-table th, .node-table td,
-  .audit-table, .audit-table tbody, .audit-table tr, .audit-table td { display: block; }
-  .node-table tr, .audit-table tr { padding: var(--space-3) var(--space-4); border-block-end: 1px solid var(--ink-200); }
-  .node-table th, .node-table td, .audit-table td { padding: 2px 0; border: 0; display: flex; gap: var(--space-2); overflow-wrap: anywhere; }
-  .node-table th { font-size: var(--text-md); padding-block-end: var(--space-1); }
-  .node-table th::before { content: none; }
-  .node-table td::before, .audit-table td::before { content: attr(data-label); color: var(--ink-600); font-size: var(--text-xs); min-inline-size: 6.5rem; flex: none; }
+  .audit-table, .audit-table tbody, .audit-table tr, .audit-table td,
+  .usage-table, .usage-table tbody, .usage-table tr, .usage-table th, .usage-table td { display: block; }
+  .node-table tr, .audit-table tr, .usage-table tr { padding: var(--space-3) var(--space-4); border-block-end: 1px solid var(--ink-200); }
+  .node-table th, .node-table td, .audit-table td, .usage-table th, .usage-table td { padding: 2px 0; border: 0; display: flex; gap: var(--space-2); overflow-wrap: anywhere; }
+  .node-table th, .usage-table th { font-size: var(--text-md); padding-block-end: var(--space-1); }
+  .node-table th::before, .usage-table th::before { content: none; }
+  .usage-table td.n { text-align: start; }
+  .node-table td::before, .audit-table td::before, .usage-table td::before { content: attr(data-label); color: var(--ink-600); font-size: var(--text-xs); min-inline-size: 6.5rem; flex: none; }
   .node-table td > :not(.chip) { min-width: 0; }
   .node-table td:has(.cell-sub) { flex-wrap: wrap; }
   .audit-table td.audit-what { font-weight: 600; }
@@ -599,8 +601,8 @@ pre.raw { background: var(--ink-900); color: #f1f2f6; padding: var(--space-3) va
 [data-notice="unavailable"] .alert.notice { background: var(--danger-subtle); border-color: #f1b8b2; color: var(--danger); }
 .rn, .rn-closed .rc { display: none; }
 [data-status="failed"] .rn-failed, [data-status="succeeded"] .rn-succeeded, [data-status="cancelled"] .rn-closed { display: block; }
-[data-run-notice="cancelled"] .rc-cancelled, [data-run-notice="revoked"] .rc-revoked, [data-run-notice="expired"] .rc-expired,
-[data-run-notice="approval_changed"] .rc-approval_changed, [data-run-notice="plan_changed"] .rc-plan_changed { display: inline; }
+[data-close-reason="cancelled"] .rc-cancelled, [data-close-reason="revoked"] .rc-revoked, [data-close-reason="expired"] .rc-expired,
+[data-close-reason="approval_changed"] .rc-approval_changed, [data-close-reason="plan_changed"] .rc-plan_changed { display: inline; }
 progress { inline-size: 100%; block-size: 8px; accent-color: var(--accent); }
 progress[data-state="failed"] { accent-color: var(--danger); }
 progress[data-state="succeeded"] { accent-color: var(--success); }
@@ -609,6 +611,7 @@ progress[data-state="cancelled"] { accent-color: var(--warning); }
 .audit-end { display: none; margin: 0; }
 #audit-next[href=""] + .audit-end { display: block; }
 .execution-item { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; padding-block: var(--space-2); border-block-end: 1px solid var(--ink-200); margin: 0; }
+.rn-detail:empty { display: none; }
 /* inline-css:end */
 </style>
 </head>

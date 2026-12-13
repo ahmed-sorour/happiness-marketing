@@ -4,7 +4,7 @@
 <header class="page-header"><h2 class="view-title" id="view-title" tabindex="-1">$l_run_title <span class="num">#$run_id</span></h2><p class="lead">$l_run_live_note</p></header>
 <nav class="section-nav" aria-label="$l_run_sections"><a href="#steps">$l_plan_steps</a><a href="#graph">$l_graph_title</a><a href="#artifacts">$l_art_title</a><a href="#usage">$l_usage_title</a><a href="#audit">$l_audit_title</a></nav>
 <p class="visually-hidden" role="status" id="run-announce"></p>
-<div id="run-live" data-status="$status" data-status-label="$status_label" data-refresh-after="$refresh_after" data-run-notice="$run_notice">
+<div id="run-live" data-status="$status" data-status-label="$status_label" data-refresh-after="$refresh_after" data-close-reason="$close_reason">
 <section class="card stack-sm" aria-labelledby="run-h">
 <div class="row row-between"><h2 id="run-h" class="card-title">$l_run_status</h2><span class="chip" data-state="$status">$status_label</span></div>
 <div class="progress-line"><progress id="run-progress" max="$progress_total" value="$progress_done" data-state="$status" aria-label="$l_run_progress"></progress><span class="small"><span class="num">$progress_done</span> / <span class="num">$progress_total</span> $l_run_progress_unit</span></div>
@@ -17,7 +17,7 @@
 <div class="actions-row"><a class="btn btn-sm btn-ghost" href="$run_id">$l_run_refresh</a>$cancel_form</div>
 </section>
 <div class="section run-notices">
-<div class="alert rn rn-failed" data-tone="danger"><div><p><strong>$l_run_failed</strong></p><p>$l_run_rerun <a href="$rerun_url">$l_run_rerun_go</a></p></div></div>
+<div class="alert rn rn-failed" data-tone="danger"><div><p><strong>$l_run_failed</strong></p><p class="rn-detail">$run_notice</p><p>$l_run_rerun <a href="$rerun_url">$l_run_rerun_go</a></p></div></div>
 <div class="alert rn rn-succeeded" data-tone="success"><div><p><strong>$l_run_succeeded</strong></p><p><a href="$rerun_url">$l_run_rerun_go</a></p></div></div>
 <div class="alert rn rn-closed" data-tone="warning"><div><p><strong class="rc rc-cancelled">$l_run_closed_cancelled</strong><strong class="rc rc-revoked">$l_run_closed_revoked</strong><strong class="rc rc-expired">$l_run_closed_expired</strong><strong class="rc rc-approval_changed">$l_run_closed_approval_changed</strong><strong class="rc rc-plan_changed">$l_run_closed_plan_changed</strong></p><p>$l_run_closed_after <a href="$rerun_url">$l_run_rerun_go</a></p></div></div>
 </div>
@@ -36,7 +36,7 @@
 <dl class="kv small"><dt>$l_usage_settled</dt><dd class="num">$settled_tokens</dd><dt>$l_usage_reserved</dt><dd class="num">$reserved_tokens</dd><dt>$l_usage_unknown_n</dt><dd class="num">$unknown_attempts</dd></dl></div>
 </div>
 <h3 id="attempts-h">$l_usage_attempts</h3>
-<div class="table-wrap" role="region" aria-labelledby="attempts-h" tabindex="0"><table class="table usage-table"><thead><tr><th scope="col">$l_col_step</th><th scope="col">$l_col_attempt</th><th scope="col" class="n">$l_usage_col_in</th><th scope="col" class="n">$l_usage_col_out</th></tr></thead>
+<div class="table-wrap" role="region" aria-labelledby="attempts-h" tabindex="0"><table class="table usage-table"><thead><tr><th scope="col">$l_col_step</th><th scope="col">$l_col_attempt</th><th scope="col">$l_col_status</th><th scope="col" class="n">$l_usage_col_in</th><th scope="col" class="n">$l_usage_col_out</th><th scope="col" class="n">$l_usage_col_charged</th><th scope="col" class="n">$l_usage_col_estimate</th></tr></thead>
 <tbody>$usage_rows</tbody></table></div>
 <p class="small muted">$l_usage_unknown_note</p>
 <details class="card section"><summary>$l_usage_formula</summary><p class="small">$l_usage_formula_body <code class="ref" dir="ltr">$tariff</code></p></details>

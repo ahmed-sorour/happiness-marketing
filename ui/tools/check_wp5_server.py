@@ -17,6 +17,7 @@ Then:  node ui/tools/check_wp5_pages.cjs OUT shots axe.min.js   and   node ui/to
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -26,17 +27,21 @@ import tempfile
 from pathlib import Path
 
 SHIM = r'''
-import json, sys, unittest
+import atexit, json, os, sys, unittest
 from html import escape
 import server
 _render = server.render
 _labels = {"l_" + k[9:].replace(".", "_").replace("-", "_"): escape(v)
            for k, v in json.loads((server.UI / "labels.json").read_text(encoding="utf-8")).items() if k.startswith("director.")}
+_seen = {}
 def render(template_name, **fields):
     if template_name.startswith("director_") or template_name == "execution_item":
+        _seen.setdefault(template_name, set()).update(fields)
         fields = {**_labels, **fields}
     return _render(template_name, **fields)
 server.render = render
+if os.environ.get("WP5_SLOTS"):
+    atexit.register(lambda: open(os.environ["WP5_SLOTS"], "w").write(json.dumps({k: sorted(v) for k, v in _seen.items()})))
 sys.exit(not unittest.main(module=None, argv=["shim"] + sys.argv[1:], exit=False).result.wasSuccessful())
 '''
 
@@ -67,11 +72,22 @@ def main() -> int:
             return 1
         (work / "wp5_label_shim.py").write_text(SHIM, encoding="utf-8")
         runner = [sys.executable, "-B", "wp5_label_shim.py"] if shim else [sys.executable, "-B", "-m", "unittest"]
-        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", WP5_SLOTS=str(work / "slots.json"))
         suite = subprocess.run(runner + ["discover", "-q"] if not shim else runner + ["discover"], cwd=work, env=env,
                                capture_output=True, text=True, timeout=600)
         tail = (suite.stdout + suite.stderr).strip().splitlines()[-3:]
         check(suite.returncode == 0, f"backend suite with the overlay: {' / '.join(tail)}")
+        if shim and (work / "slots.json").exists():
+            # The slots #12 passes, recorded over its whole suite, against the table the fixtures and templates use.
+            sys.path.insert(0, str(Path(__file__).parent))
+            from render_wp5 import SERVED
+            seen = json.loads((work / "slots.json").read_text(encoding="utf-8"))
+            for name, fields in sorted(seen.items()):
+                want = SERVED.get(name + ".html")
+                check(want is not None and set(fields) == want,
+                      f"{name}: render_wp5.SERVED matches the slots #12 passes" + ("" if want is None or set(fields) == want else
+                      f" (missing {sorted(set(fields) - want)}, extra {sorted(want - set(fields))})"))
+            check(set(n + ".html" for n in seen) == set(SERVED), f"every template in SERVED is rendered by #12's suite ({sorted(set(SERVED) - set(n + '.html' for n in seen))})")
         pages = out / "ar"
         shutil.rmtree(pages, ignore_errors=True)
         env["WP5_BROWSER_PAGES"] = str(pages)
