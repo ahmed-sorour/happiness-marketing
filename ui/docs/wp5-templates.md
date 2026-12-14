@@ -1,18 +1,21 @@
-# WP5 Director templates: overlay on Draft #12 (owner: Claude)
+# WP5 Director templates (owner: Claude)
 
-**Status: verified on the combined app with #12 at `a449d45`; wiring waits on #12's startup fix (§0).**
-- The templates bind the named slots that Draft #12 (`backend/wp5-director-app`, now at `a449d45`) passes to `director_*` and `execution_item`.
-- First staged against `3213f83`. `955b230` localized `run_notice` (the raw token moved to `close_reason`), added status, chip, charged and estimate fields to usage rows, and added the `director_chip` partial. The overlay follows all three.
-- Nothing here changes `server.py`, `director_web.py`, the worker or CI.
-- `a449d45` landed R1 (labels bound in `server.render`), R2 (`--lang`/`WorkspaceServer(lang=)`, an English shell, and per-view titles as the page h1) and R3 (model strings from the catalog). The overlay follows it: bodies no longer repeat the view title.
+**Status: wired and merged.** PR #15 merged the templates to `main` at `bc0905e` (merge commit `8e5f938`, 2026-12-14). They are served by the production renderer in Arabic and English.
+- The templates bind the named slots that `director_web.py` passes to `director_*` and `execution_item`. `check_wp5_server.py` requires the recorded slots to equal `render_wp5.SERVED` for all 14 templates.
+- History: first staged against #12 `3213f83`, then followed `955b230` (localized notices, usage-row fields, `director_chip`) and `a449d45` (R1–R3). #12's `b2e12dc` fixed the `server.py` start-up crash (`Worker(…, lang=…)`) that `a449d45` had introduced.
+- The bodies do not repeat the view title, which `page.html` renders as the h1, and artifact captions are not headings (#14 `b91d08f`, `d51b930`).
 
-## 0. Combined status at `a449d45`
+## 0. Status at `main` `8e5f938`
 
 | Item | State |
 | --- | --- |
-| R1 label binding, R2 locale and titles, R3 model strings | Landed in #12 `a449d45`. The suite, the served matrix and the HTTP workflows pass with no stand-in, in Arabic and English. |
-| **Startup** | **Open (Codex).** `server.py`'s `__main__` calls `Worker(args.db, args.tenant, lang=args.lang)`, but `Worker.__init__` takes no `lang`, so `python3 server.py` exits with `TypeError`. #12's CI fails on it (`check_server_integration.py` and `check_wp3_server.py` start the server). Removing the argument fixes every check. |
-| R4 (`proposal_url`, `proposal_title`, finer `ceiling_percent`), R5 (proposal-page slot), R6 / PR12-04 (separate worker in the test), R7 (CI) | Open, not blocking. |
+| R1 label binding, R2 locale, shell and titles, R3 model strings | Landed (#12). Served with no stand-in in Arabic and English. |
+| `python3 server.py [--lang ar\|en]` | Starts and serves (fixed in #12 `b2e12dc`; checked by `test_cli_starts_worker_and_serves_workspace` and `check_wp5_http.py`). |
+| R6 / PR12-04 (separate worker in the test), R7 (CI) | Landed. CI job `wp5-closure` runs `check_wp5_server.py`, `check_wp5_http.py` and the bilingual browser and axe suites. |
+| Reviews | Codex and Antigravity approved `bc0905e` for the local synthetic scope (#15 comments 7676780529 and 7676891503). PR15-01 (LOW) is this status update. |
+| R5 (`$execution_items` slot in `proposal_page.html`) | Open (frontend). `server.py` still appends the slot when the template lacks it; adding it to the template makes that fallback a no-op. |
+| R4 (`proposal_url`, `proposal_title` and a finer `ceiling_percent` in the template slots) | Optional. |
+| Manual assistive-technology testing | Not done. Only automated axe, focus and keyboard checks have run. |
 
 Contract basis:
 - `docs/WP5_DIRECTOR_APP.md` (merged in #10 at `db56505`);
