@@ -63,3 +63,30 @@ Ahmed approved server-rendered named templates and a stable JSON integration API
 - Under a scoped brand’s research root, GET `briefs?page=N` lists latest revisions and GET `briefs/{id}?page=N` lists history. Pages start at 1 and contain up to 25 rows ordered by save time descending, revision descending, then ID. The response has `items`, `page` and nullable `next_page`. Each row carries ID, revision, digest, question, market, language, register, observed_to and UTC saved_at. Legacy timestamps remain null. Preview and catalog report the deterministic evaluation date outside the sealed plan.
 - With `Accept: text/html`, the server renders `research_briefs` or `research_revisions` with trusted `items` and `pagination` fragments. `research_source`, `research_preview`, `research_catalog` and `research_saved` receive escaped `content`. JSON remains the default for existing callers.
 - Errors use HTTP 400, 403, 409 or 503 and JSON `{error,field}` with a stable code and nullable field. HTML POST validation returns `research_form` with escaped `action_url`, `expected_revision`, `document_value`, `field`, `error_text`, `revision_label`, `document_label` and `save_label`. Unknown and inaccessible objects use the same generic 404 body across representations.
+
+### WP6-D05 structured research vocabulary
+
+The scoped research catalog exposes `vocabulary.revision`, `custom_limits` and `options` for dialect and intended_use. Each option carries a stable key, labels indexed by en/ar, and a primary_languages array (empty applies to every supported language). The catalog supplies the labels for live controls. Keys retain their meaning across translations.
+
+| Field | Key | English | العربية |
+|---|---|---|---|
+| dialect | none | No specific dialect | دون لهجة محددة |
+| dialect | msa | Modern Standard Arabic | العربية الفصحى المعاصرة |
+| dialect | gulf | Gulf Arabic | اللهجة الخليجية |
+| dialect | egyptian | Egyptian Arabic | اللهجة المصرية |
+| dialect | levantine | Levantine Arabic | اللهجة الشامية |
+| dialect | other | Other dialect | لهجة أخرى |
+| intended_use | pre_proposal | Pre-proposal research | بحث قبل إعداد المقترح |
+| intended_use | discovery | Discovery | بحث استكشافي |
+| intended_use | proposal_support | Proposal support | دعم المقترح |
+| intended_use | other | Other intended use | غرض آخر |
+
+Submit integer `vocabulary_revision: 1` with both selected keys inside the existing document. For each `other` selection, include its sibling `dialect_custom` or `intended_use_custom`. Omit that sibling for preset choices. After trimming and NFC normalization, custom text must have 1–64 or 1–240 Unicode code points respectively. Control, surrogate and format characters are rejected. Use the returned field name for accessible feedback. Preserve the submitted choice and supplementary text after a failed save.
+
+The four named Arabic varieties require primary language ar. Any supported language accepts none or an explicitly described other dialect. Market, language, dialect and register remain independently supplied; a market never implies a dialect. Register retains formal, colloquial and mixed. Intended use imposes no geographic or language restriction.
+
+Old revisions retain their exact JSON, digests and preview semantics. Old receipts replay with the original request. No rows are backfilled. When an old client appends a revision, legacy text matching a canonical key case-insensitively becomes that key; other text becomes an explicit other choice. The literal old text “other” is preserved as custom text. The previous non-Arabic legacy dialect rule still applies. Overlong custom text on a new append returns 400 for correction. Read legacy strings as historical text. New revisions seal the vocabulary revision, keys and applicable custom text; labels stay outside the digest. Future key-set or compatibility changes need a new revision and continued decoding of prior revisions.
+
+### WP6-D06 design evidence
+
+Drafts #18 at `6258873aa026b0b9c8bb64374f1163694793df56` and #11 are design references. Claude owns the separately reviewed live templates, selection controls and accessible custom-input flow. Confirm these slots, labels and validation bindings with Claude before wiring.

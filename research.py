@@ -4,6 +4,7 @@ import re
 import unicodedata
 from datetime import date
 
+import research_vocabulary as vocabulary
 import store
 from director import Refusal, require
 from director_fixture import canonical, digest
@@ -35,14 +36,24 @@ def normalized_text(value, maximum):
 
 
 def brief_fields(document):
-    require(isinstance(document,dict) and set(document)==BRIEF_FIELDS,400,"invalid_fields")
+    require(isinstance(document,dict),400,"invalid_fields")
+    structured = "vocabulary_revision" in document
+    optional = {"dialect_custom","intended_use_custom"} if structured else set()
+    required = BRIEF_FIELDS | ({"vocabulary_revision"} if structured else set())
+    require(required <= document.keys() <= required | optional,400,"invalid_fields")
+    if structured:
+        revision = document["vocabulary_revision"]
+        require(type(revision) is int and revision == vocabulary.REVISION,400,"invalid_vocabulary_revision")
     data = {k:normalized_text(document[k],1000 if k in ("question","intended_use") else 64)
-            for k in BRIEF_FIELDS - {"products","sources"}}
+            for k in BRIEF_FIELDS - {"products","sources"}
+            if not structured or k not in vocabulary.LABELS}
     require(re.fullmatch("[A-Z]{2}",data["market"]),400,"invalid_market")
     # Supported BCP-47 subset: primary language, optional script, optional territory.
     require(re.fullmatch(r"[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-[A-Z]{2}|-[0-9]{3})?",data["language"]),
             400,"invalid_language")
     require(data["register"] in ("formal","colloquial","mixed"),400,"invalid_register")
+    if structured:
+        data.update(vocabulary.selection(document,data["language"].split("-")[0],legacy=False))
     try:
         dates = [date.fromisoformat(data[k]) for k in ("observed_from","observed_to")]
     except ValueError:
@@ -87,7 +98,7 @@ def catalog(db, tenant, brand):
     check_scope(db,tenant,brand)
     scope=(tenant,brand)
     rows=db.execute("SELECT source_id,revision FROM source_revision WHERE tenant=? AND brand=? ORDER BY source_id,revision",scope)
-    return dict(evaluated_at=EVALUATED_AT,provenance_mode=SYNTHETIC,products=sorted(PRODUCTS),
+    return dict(vocabulary=vocabulary.catalog(),evaluated_at=EVALUATED_AT,provenance_mode=SYNTHETIC,products=sorted(PRODUCTS),
                 sources=[source(db,scope,*r) for r in rows])
 
 
@@ -126,11 +137,18 @@ def save(db, tenant, brand, brief_id, expected_revision, document):
     prior=db.execute("""SELECT revision,digest FROM research_brief_revision
         WHERE tenant=? AND brand=? AND brief_id=? AND revision>=? ORDER BY revision LIMIT 1""",
         (*scope,brief_id,revision)).fetchone()
-    if prior:
-        require(prior["revision"]==revision and prior["digest"]==fingerprint,409,"revision_conflict")
+    if prior and prior["digest"] == fingerprint:
         return receipt
-    require(fields["language"].split("-")[0]=="ar" or fields["dialect"].casefold()=="none",
-            400,"invalid_dialect")
+    if "vocabulary_revision" not in fields:
+        # Preserve original v1 receipts above. Append new legacy submissions in structured form.
+        require(fields["language"].split("-")[0]=="ar" or fields["dialect"].casefold()=="none",
+                400,"invalid_dialect")
+        payload.update(vocabulary.selection(fields,fields["language"].split("-")[0],legacy=True))
+        fingerprint = digest(payload)
+        receipt["digest"] = fingerprint
+    if prior:
+        require(prior["digest"]==fingerprint,409,"revision_conflict")
+        return receipt
     require(fields["observed_to"]<=EVALUATED_AT,400,"future_observation")
     require(not any(e["revision"] < db.execute("SELECT max(revision) FROM source_revision WHERE tenant=? AND brand=? AND source_id=?",
                 (*scope,e["source_id"])).fetchone()[0] for e in entries),400,"superseded_source")
