@@ -7,6 +7,7 @@ from pathlib import Path
 from string import Template
 from urllib.parse import parse_qs
 
+import research_execution_web
 import director_web
 from director_worker import Worker
 from page_locale import SHELL
@@ -292,6 +293,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self.error_page(400)
                 db.commit()
                 return self.json_response(result)
+            execution = research_execution_web.ROUTE.fullmatch(path)
+            if execution:
+                return research_execution_web.handle(self, execution, brands)
             match = director_web.ROUTE.fullmatch(path)
             if match:
                 route = director_web.ACTIONS.get((self.command, match[2], match[4]))
