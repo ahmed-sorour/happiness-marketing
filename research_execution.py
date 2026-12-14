@@ -15,6 +15,11 @@ def sealed_preview(db,tenant,brand,brief_id,revision,max_tokens):
     require(type(max_tokens) is int and 1 <= max_tokens <= 10000,400,"invalid_budget")
     preview = research.preview_snapshot(db,tenant,brand,brief_id,revision)
     plan = preview["plan"]
+    graph = plan["graph"]
+    require(graph and all(n["capability"] in CATEGORIES and not n["parents"] and
+                          n["actor_role"] == "market-performance-analyst" for n in graph),
+            409,"unsupported_research_graph")
+    require(plan["adapter_revision"] == "local-research-v1",409,"unsupported_research_adapter")
     plan.update(schema="research-execution-v1",tenant=tenant,brand=brand,brief_id=brief_id,revision=revision)
     plan["limits"].update(max_tokens=max_tokens,max_attempts=3,lease_seconds=30,output_tokens=512,
                           tariff="fixture-usd-v1",retry_policy="bounded-exponential-v1")
@@ -98,7 +103,12 @@ class ResearchDirector(Director):
             return "expired"
         if self.latest(db,grant["brief_id"]) != grant["revision"]:
             return "brief_changed"
-        current = sealed_preview(db,self.tenant,self.brand,grant["brief_id"],grant["revision"],plan["ceiling"])
+        try:
+            current = sealed_preview(db,self.tenant,self.brand,grant["brief_id"],grant["revision"],plan["ceiling"])
+        except Refusal as exc:
+            if exc.status == 409:
+                return "plan_changed"
+            raise
         return "" if current["digest"] == grant["digest"] else "plan_changed"
 
     def content(self, db, run, plan, name):

@@ -5,6 +5,7 @@ from pathlib import Path
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 from urllib.parse import urlencode
 
 import director_fixture as fixture
@@ -103,6 +104,49 @@ class ResearchExecutionTest(unittest.TestCase):
         self.human.revoke(grant,"withdraw")
         self.assertFalse(self.worker.complete(run,token,fixture.TypedFailure("transient")))
         self.assertEqual(self.human.inspect(run)["unknown_attempts"],1)
+
+    def test_unsupported_registry_and_policy_drift(self):
+        plan = self.human.preview("winter",1)
+        grant = self.grant()
+        run = self.human.start(grant,"run")
+        with patch.dict(research.PRODUCTS,brand="unknown"):
+            for command in (lambda:self.human.preview("winter",1),
+                            lambda:self.human.authorize("winter",1,plan["digest"],"again")):
+                with self.assertRaises(Refusal) as ctx:
+                    command()
+                self.assertEqual(ctx.exception.reason,"unsupported_research_graph")
+            self.assertIsNone(self.worker.claim(run))
+        self.assertEqual(self.human.inspect(run)["run"]["status"],"cancelled")
+        self.assertEqual(len(self.human.history("winter")["items"]),1)
+
+    def test_reservation_boundary_and_invalid_evidence(self):
+        sample = self.grant()
+        first = self.human.start(sample,"sample")
+        token,content,_ = self.worker.claim(first)
+        boundary = fixture.tokens(content)+content["policy"]["output_tokens"]
+        self.worker.complete(first,token,fixture.Result({"untrusted":True},"local-research-v1"))
+        self.assertEqual(self.human.inspect(first)["artifacts"],[])
+        for budget in (boundary-1,boundary):
+            plan = self.human.preview("winter",1,budget)
+            grant = self.human.authorize("winter",1,plan["digest"],str(budget),budget)
+            run = self.human.start(grant,str(budget))
+            claim = self.worker.claim(run)
+            self.assertEqual(bool(claim),budget==boundary)
+            self.assertLessEqual(self.human.inspect(run)["reserved_tokens"],budget)
+
+    def test_cancel_during_retry_and_terminal_replay(self):
+        grant = self.grant()
+        run = self.human.start(grant,"run")
+        token,_,_ = self.worker.claim(run)
+        self.worker.complete(run,token,fixture.TypedFailure("transient",(0,0)))
+        view = self.human.inspect(run)
+        self.assertEqual(view["attempts"][0]["charged"],0)
+        self.assertEqual(view["unknown_attempts"],0)
+        self.human.cancel(run,"cancel")
+        self.assertIsNone(self.worker.claim(run))
+        self.assertEqual(self.human.cancel(run,"cancel")["status"],"cancelled")
+        self.assertEqual(self.human.start(grant,"run"),run)
+        self.assertEqual(self.human.grant_receipt(grant)["run"]["status"],"cancelled")
 
     def test_real_http_and_independent_worker(self):
         app = server.WorkspaceServer(("127.0.0.1",0),self.path,"pilot")
