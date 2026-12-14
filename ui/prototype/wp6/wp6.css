@@ -111,3 +111,4 @@ blockquote { margin: var(--space-2) 0; padding: var(--space-2) var(--space-3); b
 /* Read-only preview (Increment 1) */
 .wp6 [data-preview] h3 { margin-block-start: var(--space-5, 20px); }
 .wp6 .steps h4 { margin: 0; font-size: 1rem; }
+.wp6 .ct-table td:first-child code.ref, .wp6 .synthetic-note code.ref { white-space: nowrap; }

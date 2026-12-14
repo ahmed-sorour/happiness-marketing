@@ -28,7 +28,7 @@ function check(ok, msg) { if (ok) { pass++; } else { fails.push(msg); console.lo
 
 const VIEWS = ["", "briefs", "briefs/new", "brief/rb-1", "brief/rb-2", "sources", "source/catalog-a/2", "source/forum-digest/1",
   "wp/brand", "wp/competitors", "wp/audience", "wp/market", "claim/c-bi-3", "claim/c-ci-2", "claim/c-ci-3", "claim/c-au-2", "claim/c-mr-3",
-  "review", "freshness", "states", "brief/rb-404"];
+  "review", "freshness", "states", "brief/rb-404", "payload", "payload/source/catalog/1", "payload/source/catalog/2", "payload/brief/rb-ar", "payload/brief/rb-gap", "payload/brief/rb-en"];
 const SCENARIOS = ["discovery", "review", "decided", "corrected", "stale_digest"];
 const WIDTHS = { desktop: { width: 1280, height: 900 }, mobile: { width: 390, height: 844 } };
 
@@ -126,6 +126,19 @@ const WIDTHS = { desktop: { width: 1280, height: 900 }, mobile: { width: 390, he
     const pv = await txt('[data-preview="readonly"]');
     check(pv.includes("research-registry-v1") && pv.includes("local-research-v1") && pv.includes("synthetic_fixture") && pv.includes("$0") && (await page.$$('[data-preview="readonly"] .steps li')).length === 4, `${wname} brief: read-only preview shows digests, registry, adapter, limits, zero spend, provenance and 4 ordered nodes`);
     check((await page.$$(".evidence-table tbody tr")).length > 0 && !(await page.$('[data-gap="evidence"]')), `${wname} brief: pinned evidence listed with expiry and freshness`);
+    // Increment 1 payloads captured from #17 (b288930)
+    await open("review", "ar", "payload/brief/rb-ar");
+    check(await page.$eval("h1 + p.lead bdi", e => e.getAttribute("dir") === "auto" && e.children.length === 0 && e.textContent.includes("<b>x</b>")), `${wname} payload: question with markup and Latin text rendered inert with automatic direction`);
+    check((await txt()).includes("خليجية") && (await txt()).includes(I.ar["pl.freetext"]) && (await txt()).includes("ar-AE") && (await txt()).includes(I.ar["register.mixed"]), `${wname} payload: dialect free text, language tag and register shown`);
+    check((await page.$$('[data-preview="readonly"] .steps li')).length === 2 && (await txt('[data-preview="readonly"]')).includes("$0.00"), `${wname} payload: preview nodes from graph and zero actual spend`);
+    await open("review", "en", "payload/brief/rb-gap");
+    check(!!(await page.$('[data-gap="evidence"]')) && !(await page.$(".ct-table")), `${wname} payload: empty sources render the explicit evidence gap`);
+    await open("review", "en", "payload/source/catalog/2");
+    check((await txt()).includes("40.00") && (await txt()).includes("fixture-currency/pack") && await page.$eval('blockquote', b => b.getAttribute("lang") === "en" && b.getAttribute("dir") === "auto"), `${wname} payload: fixed-point 4000e-2 shown as 40.00 with unit; excerpt marked with its language`);
+    await open("review", "en", "payload/source/catalog/1");
+    check((await txt()).includes(I.en["fresh.superseded"]) && !!(await page.$('a[href="#/payload/source/catalog/2"]')), `${wname} payload: superseded revision derived from the catalog and linked to the newer one`);
+    await open("review", "en", "payload/source/catalog/9");
+    check((await txt()).includes(I.en["st.notfound.title"]), `${wname} payload: unknown revision gives not found`);
     await open("corrected", "en", "freshness");
     check((await txt('tr[data-claim="c-bi-1"]')).includes(I.en["fr.revise"]) && !(await page.$("#reconfirm-c-bi-1")) && !!(await page.$("#reconfirm-c-bi-2")), `${wname} corrected: changed substance needs a revised claim; unchanged substance can be reconfirmed`);
     await open("decided", "en", "review");

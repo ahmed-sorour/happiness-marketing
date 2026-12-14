@@ -134,10 +134,10 @@
     ["nav.g.research", [["overview", "#/", 1], ["briefs", "#/briefs", 1], ["sources", "#/sources", 1]]],
     ["nav.g.dossier", [["wp.brand", "#/wp/brand"], ["wp.competitors", "#/wp/competitors"], ["wp.audience", "#/wp/audience"], ["wp.market", "#/wp/market"]]],
     ["nav.g.govern", [["review", "#/review"], ["freshness", "#/freshness"]]],
-    ["nav.g.proto", [["states", "#/states", 1]]]
+    ["nav.g.proto", [["payload", "#/payload", 1], ["states", "#/states", 1]]]
   ];
   function route() { var h = location.hash.replace(/^#\/?/, ""); var p = h.split("/"); return { name: p[0] || "overview", args: p.slice(1) }; }
-  function navKey(r) { return r.name === "wp" ? "wp." + r.args[0] : r.name === "brief" ? "briefs" : r.name === "source" ? "sources" : r.name === "claim" ? "wp." + ((claim(r.args[0]) || {}).wp || "") : r.name; }
+  function navKey(r) { return r.name === "payload" ? "payload" : r.name === "wp" ? "wp." + r.args[0] : r.name === "brief" ? "briefs" : r.name === "source" ? "sources" : r.name === "claim" ? "wp." + ((claim(r.args[0]) || {}).wp || "") : r.name; }
   function shell() {
     var Lg = state.lang;
     document.documentElement.lang = Lg; document.documentElement.dir = Lg === "ar" ? "rtl" : "ltr";
@@ -523,6 +523,103 @@
       '<section class="section" aria-labelledby="fr-h"><h2 id="fr-h">' + t("fr.title") + "</h2>" + acc + "</section>" + pol;
   }
 
+  // ---------- Increment 1 payloads: responses captured from Draft #17 (contract-b288930.js) ----------
+  var CT = window.HM_WP6_CONTRACT, AS_OF = "2026-12-05";
+  function ctSources() { return CT.catalog.sources; }
+  function ctSource(id, rev) { return ctSources().filter(function (s) { return s.source_id === id && s.revision === rev; })[0] || null; }
+  function ctFresh(s) {
+    if (ctSources().some(function (o) { return o.source_id === s.source_id && o.revision > s.revision; })) return "superseded";
+    if (!s.valid_until_exclusive) return "missing";
+    if (AS_OF >= s.valid_until_exclusive) return "stale";
+    return days(AS_OF, s.valid_until_exclusive) <= 3 ? "expiring" : "fresh";
+  }
+  // Fixed-point integer → decimal string, no floating point.
+  function fixed(v) {
+    var c = String(Math.abs(v.coefficient)), e = v.exponent, neg = v.coefficient < 0 ? "-" : "";
+    if (e >= 0) return neg + c + new Array(e + 1).join("0");
+    while (c.length <= -e) c = "0" + c;
+    return neg + c.slice(0, c.length + e) + "." + c.slice(c.length + e);
+  }
+  function tagLabel(tag) { var k = "lang." + tag; return (I[state.lang][k] ? t(k) + " " : "") + code(tag); }
+  function mkt(m) { return (I[state.lang]["market." + m] ? t("market." + m) + " " : "") + code(m); }
+  function freeText(v) { return '<bdi dir="auto">' + esc(v) + "</bdi>"; }
+  // Only server-provided citation URLs in this brand become links (mapped to the prototype route).
+  function citeLink(url, label) {
+    var m = /^\/brands\/([a-z-]+)\/research\/sources\/([a-z][a-z0-9-]{0,47})\/revisions\/([1-9][0-9]*)$/.exec(url || "");
+    return m && m[1] === CT.brand ? '<a href="#/payload/source/' + m[2] + "/" + m[3] + '">' + label + "</a>" : label;
+  }
+  function ctPolicy(p) { return t("pl.policy", { d: p.validity_days, basis: t("pl.basis." + p.basis), j: code(p.jurisdiction), r: p.revision }); }
+  function payloadNote() {
+    return '<p class="synthetic-note"><span>' + t("pl.note", { head: code(CT.head.slice(0, 7)) }) + "</span></p>" +
+      '<p class="small muted">' + t("pl.asof", { d: date(AS_OF) }) + "</p>";
+  }
+  function ctSourceRows(list) {
+    return list.map(function (s) {
+      var f = ctFresh(s);
+      return '<tr data-ct-source="' + s.source_id + "@" + s.revision + '"><td>' + citeLink(s.citation_url, code(s.source_id + "@" + s.revision)) + '<span class="cell-sub">' + code(s.family) + "</span></td>" +
+        "<td>" + t("ccat." + s.category) + (s.value ? '<span class="cell-sub num" dir="ltr">' + fixed(s.value) + " " + esc(s.value.unit) + "</span>" : "") + "</td>" +
+        "<td>" + mkt(s.market) + '<span class="cell-sub">' + tagLabel(s.language) + "</span></td>" +
+        "<td>" + date(s.observed_from) + " – " + date(s.observed_to) + "</td><td>" + date(s.valid_until_exclusive) + '<span class="cell-sub">' + ctPolicy(s.freshness_policy) + "</span></td>" +
+        "<td>" + chip(f, t("fresh." + f)) + " " + synth() + "</td></tr>";
+    }).join("");
+  }
+  function ctTable(label, list) {
+    return region(label, '<table class="table stack-table ct-table"><thead><tr><th scope="col">' + t("src.col.id") + '</th><th scope="col">' + t("src.col.category") + '</th><th scope="col">' + t("src.col.locale") +
+      '</th><th scope="col">' + t("src.col.observed") + '</th><th scope="col">' + t("src.col.until") + '</th><th scope="col">' + t("src.col.fresh") + "</th></tr></thead><tbody>" + ctSourceRows(list) + "</tbody></table>");
+  }
+  function viewPayload(a) {
+    if (!a.length) {
+      var pv = Object.keys(CT.previews);
+      return header(t("nav.payload"), t("pl.lead"), [[t("nav.payload")]]) + stage("inc1") + payloadNote() +
+        '<section class="section" aria-labelledby="pl-c"><h2 id="pl-c">' + t("pl.catalog") + '</h2><p class="small">' + t("pl.products") + " " + list(CT.catalog.products.map(function (p) { return t("nav.wp." + p); })) + "</p>" +
+        ctTable(t("pl.catalog"), ctSources()) + "</section>" +
+        '<section class="section" aria-labelledby="pl-p"><h2 id="pl-p">' + t("pl.previews") + '</h2><ul class="list">' + pv.map(function (k) {
+          var b = CT.previews[k].plan.brief;
+          return '<li><a href="#/payload/brief/' + k + '">' + code(k) + "</a> " + freeText(b.question) + ' <span class="small muted">' + tagLabel(b.language) + "</span></li>";
+        }).join("") + "</ul></section>";
+    }
+    if (a[0] === "source" && a.length === 3) {
+      var s = ctSource(a[1], parseInt(a[2], 10)); if (!s) return viewNotFound();
+      var f = ctFresh(s), newer = ctSources().filter(function (o) { return o.source_id === s.source_id && o.revision > s.revision; })[0];
+      return header(t("src.title", { id: code(s.source_id + "@" + s.revision) }), t("ccat." + s.category) + " · " + code(s.family), [[t("nav.payload"), "#/payload"], [s.source_id + "@" + s.revision]]) + stage("inc1") + payloadNote() +
+        (newer ? '<div class="alert" data-tone="warning" role="note"><p>' + t("src.superseded", { n: newer.revision }) + " " + citeLink(newer.citation_url, code(newer.source_id + "@" + newer.revision)) + "</p></div>" : "") +
+        '<section class="card section" aria-labelledby="ps-m"><div class="row row-between"><h2 id="ps-m" class="card-title">' + t("src.meta") + "</h2>" + chip(f, t("fresh." + f)) + "</div>" +
+        '<dl class="kv"><dt>' + t("src.owner") + "</dt><dd>" + code(s.owner) + "</dd><dt>" + t("brief.market") + "</dt><dd>" + mkt(s.market) + "</dd><dt>" + t("src.lang") + "</dt><dd>" + tagLabel(s.language) + "</dd>" +
+        "<dt>" + t("src.window") + "</dt><dd>" + date(s.observed_from) + " – " + date(s.observed_to) + "</dd><dt>" + t("src.published") + "</dt><dd>" + date(s.published_on) + "</dd><dt>" + t("src.ingested") + '</dt><dd><code class="ref" dir="ltr">' + esc(s.ingested_at) + "</code></dd>" +
+        (s.value ? "<dt>" + t("pl.value") + '</dt><dd><span class="num" dir="ltr">' + fixed(s.value) + "</span> " + code(s.value.unit) + ' <span class="small muted">' + t("pl.value.raw", { c: s.value.coefficient, e: s.value.exponent }) + "</span></dd>" : "") +
+        "<dt>" + t("manifest.rights") + "</dt><dd>" + code(s.rights) + " " + synth() + "</dd><dt>" + t("src.digest") + "</dt><dd>" + code(s.digest) + "</dd>" +
+        (s.predecessor ? "<dt>" + t("src.supersedes") + "</dt><dd>" + citeLink((ctSource(s.source_id, s.predecessor) || {}).citation_url, code(s.source_id + "@" + s.predecessor)) + "</dd>" : "") +
+        "<dt>" + t("pl.citation") + "</dt><dd>" + code(s.citation_url) + "</dd></dl></section>" +
+        '<section class="card section" aria-labelledby="ps-f"><h2 id="ps-f" class="card-title">' + t("src.freshness") + "</h2><p>" + ctPolicy(s.freshness_policy) + "</p>" +
+        '<dl class="kv"><dt>' + t("src.col.until") + "</dt><dd>" + date(s.valid_until_exclusive) + "</dd><dt>" + t("pl.policy_digest") + "</dt><dd>" + code(s.policy_digest.slice(0, 16) + "…") + "</dd></dl>" +
+        '<p class="small">' + chip(f, t("fresh." + f)) + " " + t("fresh.explain." + f) + "</p></section>" +
+        '<section class="section" aria-labelledby="ps-p"><h2 id="ps-p">' + t("src.passages") + '</h2><figure class="passage" id="passage-0" tabindex="-1"><figcaption>' + code(s.locator) + ' <span class="small muted">' + t("src.quoted", { l: code(s.language) }) +
+        '</span></figcaption><blockquote lang="' + esc(s.language) + '" dir="auto">' + esc(s.excerpt) + "</blockquote></figure></section>";
+    }
+    if (a[0] === "brief" && a.length === 2 && CT.previews.hasOwnProperty(a[1])) {
+      var d = CT.previews[a[1]], p = d.plan, b = p.brief;
+      var ev = p.sources.length ? ctTable(t("brief.evidence"), p.sources) : '<div class="alert" data-tone="warning" role="note" data-gap="evidence"><p><strong>' + t("brief.gap.title") + "</strong> " + t("brief.gap.body") + "</p></div>";
+      return header(t("brief.title", { id: code(b.brief_id) }), freeText(b.question), [[t("nav.payload"), "#/payload"], [b.brief_id]]) + stage("inc1") + payloadNote() +
+        '<section class="card section" aria-labelledby="pb-f"><div class="row row-between"><h2 id="pb-f" class="card-title">' + t("brief.fields") + "</h2>" + synth() + "</div>" +
+        '<dl class="kv"><dt>' + t("brief.question") + "</dt><dd>" + freeText(b.question) + "</dd><dt>" + t("brief.use") + "</dt><dd>" + freeText(b.intended_use) + "</dd>" +
+        "<dt>" + t("brief.products") + "</dt><dd>" + list(b.products.map(function (x) { return t("nav.wp." + x); })) + "</dd><dt>" + t("brief.market") + "</dt><dd>" + mkt(b.market) + "</dd>" +
+        "<dt>" + t("brief.window") + "</dt><dd>" + date(b.observed_from) + " – " + date(b.observed_to) + "</dd><dt>" + t("brief.lang") + "</dt><dd>" + tagLabel(b.language) + "</dd>" +
+        "<dt>" + t("brief.dialect") + "</dt><dd>" + freeText(b.dialect) + ' <span class="small muted">' + t("pl.freetext") + "</span></dd><dt>" + t("brief.register") + "</dt><dd>" + t("register." + b.register) + "</dd>" +
+        "<dt>" + t("brief.revision") + '</dt><dd class="num">' + b.revision + "</dd></dl></section>" +
+        '<section class="section" aria-labelledby="pb-e"><h2 id="pb-e">' + t("brief.evidence") + "</h2>" + ev + "</section>" +
+        '<section class="card section" aria-labelledby="pb-p" data-preview="readonly"><h2 id="pb-p">' + t("pv.ro.title") + "</h2>" +
+        '<dl class="kv small"><dt>' + t("pl.plan_digest") + "</dt><dd>" + code(d.digest) + "</dd><dt>" + t("pv.brief_digest") + "</dt><dd>" + code(p.brief_digest) + "</dd><dt>" + t("pv.manifest_digest") + "</dt><dd>" + code(p.manifest_digest) + "</dd>" +
+        "<dt>" + t("pv.registry") + "</dt><dd>" + code(p.registry_revision) + "</dd><dt>" + t("pv.adapter") + "</dt><dd>" + code(p.adapter_revision) + "</dd>" +
+        "<dt>" + t("pv.limits.k") + '</dt><dd class="num">' + t("pv.limits.v", { n: p.limits.max_nodes, tok: num(p.limits.max_tokens), min: Math.round(p.limits.ttl_seconds / 60) }) + "</dd>" +
+        "<dt>" + t("pv.spend") + '</dt><dd><span class="num" dir="ltr">$' + (p.limits.actual_spend_microusd / 1e6).toFixed(2) + "</span> " + chip("decided", t("pv.actual")) + "</dd>" +
+        "<dt>" + t("pv.provenance") + "</dt><dd>" + code(p.provenance_mode) + " " + synth() + "</dd><dt>" + t("pv.human") + "</dt><dd>" + (p.requires_human_authorization ? t("pv.human.v") : "—") + "</dd></dl>" +
+        '<h3>' + t("pv.nodes") + '</h3><ol class="steps">' + p.graph.map(function (g, i) {
+          return '<li><span class="step-n num" aria-hidden="true">' + (i + 1) + "</span><div><h4>" + t("nav.wp." + g.node) + "</h4><p>" + code(g.capability) + " · " + code(g.actor_role) + '</p><p class="small muted">' + (g.parents.length ? list(g.parents.map(code)) : t("pv.parents.none")) + "</p></div></li>";
+        }).join("") + "</ol></section>";
+    }
+    return viewNotFound();
+  }
+
   function viewStates() {
     function cell(title, inner) { return '<section class="card" aria-label="' + esc(title) + '">' + inner + "</section>"; }
     return header(t("nav.states"), t("states.lead"), [[t("nav.states")]]) + '<div class="wp6-grid section">' +
@@ -560,6 +657,7 @@
       case "review": return viewReview();
       case "freshness": return viewFreshness();
       case "states": return viewStates();
+      case "payload": return viewPayload(r.args);
       default: return viewNotFound();
     }
   }
