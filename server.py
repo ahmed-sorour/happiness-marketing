@@ -10,6 +10,7 @@ from urllib.parse import parse_qs
 import director_web
 from director_worker import Worker
 from page_locale import SHELL
+import research
 import lifecycle
 import proposal_view
 import store
@@ -259,6 +260,38 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 return director_web.unavailable(self)
             brands = dict(store.brands(db))
+            route = re.fullmatch(r"/brands/([a-z-]+)/research/(catalog|briefs/("+research.SLUG+
+                                 r")(?:/revisions/([1-9][0-9]{0,17})/preview)?|sources/("+research.SLUG+
+                                 r")/revisions/([1-9][0-9]{0,17}))",path)
+            if route:
+                brand, resource, brief, revision, source_id, source_revision = route.groups()
+                if brand not in brands:
+                    return self.error_page(404)
+                try:
+                    if "?" in self.path:
+                        return self.error_page(400)
+                    if self.command == "GET" and resource == "catalog":
+                        result = research.catalog(db,self.server.tenant,brand)
+                    elif self.command == "GET" and source_id:
+                        result = research.citation(db,self.server.tenant,brand,source_id,int(source_revision))
+                    elif self.command == "GET" and revision:
+                        result = research.preview(db,self.server.tenant,brand,brief,int(revision))
+                    elif self.command == "POST" and brief and not revision:
+                        fields = self.read_form(("expected_revision","document"))
+                        if not re.fullmatch(r"[0-9]{1,18}",fields.get("expected_revision","")):
+                            return self.error_page(400)
+                        result = research.save(db,self.server.tenant,brand,brief,int(fields["expected_revision"]),
+                                               research.parse_document(fields.get("document","")))
+                    else:
+                        return self.error_page(404)
+                except director_web.Refusal as exc:
+                    db.rollback()
+                    return self.error_page(exc.status)
+                except (ValueError, RecursionError):
+                    db.rollback()
+                    return self.error_page(400)
+                db.commit()
+                return self.json_response(result)
             match = director_web.ROUTE.fullmatch(path)
             if match:
                 route = director_web.ACTIONS.get((self.command, match[2], match[4]))
