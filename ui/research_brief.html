@@ -1,0 +1,27 @@
+<div class="page research" data-view="brief" data-revision="$revision">
+<aside class="data-banner synthetic-banner" role="note" aria-label="$l_synthetic_label"><span><strong>$l_synthetic_title</strong> · $l_synthetic_text</span></aside>
+<nav class="breadcrumb" aria-label="$l_crumbs"><a href="$list_url">$l_briefs_title</a> / <span aria-current="page"><code class="ref" dir="ltr">$brief_id</code></span></nav>
+$notice
+<p class="lead view-lead"><bdi dir="auto">$question</bdi></p>
+<p class="actions-row"><a class="btn" href="$revise_url">$l_brief_revise</a><a class="btn btn-ghost" href="$preview_url">$l_brief_preview_link</a></p>
+<section class="card stack-sm" aria-labelledby="fields-h">
+<div class="row row-between"><h2 id="fields-h" class="card-title">$l_brief_fields <span class="num">r$revision</span></h2><span class="chip synthetic-chip">$l_synthetic_chip</span></div>
+<dl class="kv">
+<dt>$l_field_question</dt><dd><bdi dir="auto">$question</bdi></dd>
+<dt>$l_field_intended_use</dt><dd>$intended_use_display</dd>
+<dt>$l_field_products</dt><dd>$products_label</dd>
+<dt>$l_field_market</dt><dd>$market_label <code class="ref" dir="ltr">$market</code></dd>
+<dt>$l_field_language</dt><dd>$language_label <code class="ref" dir="ltr">$language</code></dd>
+<dt>$l_field_dialect</dt><dd>$dialect_display</dd>
+<dt>$l_field_register</dt><dd>$register_label</dd>
+<dt>$l_field_window</dt><dd><span class="range" dir="ltr"><time datetime="$observed_from">$observed_from</time> – <time datetime="$observed_to">$observed_to</time></span></dd>
+<dt>$l_brief_digest</dt><dd><code class="ref" dir="ltr">$brief_digest</code></dd>
+<dt>$l_manifest_digest</dt><dd><code class="ref" dir="ltr">$manifest_digest</code></dd>
+<dt>$l_provenance</dt><dd><code class="ref" dir="ltr">$provenance_mode</code> <span class="chip synthetic-chip">$l_synthetic_chip</span></dd>
+</dl>
+</section>
+<section class="card stack-sm" aria-labelledby="history-h"><h2 id="history-h" class="card-title">$l_brief_history</h2><ol class="timeline">$revisions</ol>$history_pager<p class="small muted">$l_brief_history_note</p></section>
+<section class="card stack-sm" aria-labelledby="evidence-h"><h2 id="evidence-h" class="card-title">$l_evidence_title</h2>$evidence<p class="small muted">$l_evidence_note</p></section>
+$preview
+$execution
+</div>

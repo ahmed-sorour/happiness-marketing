@@ -1,0 +1,34 @@
+<div class="page research" data-view="source" data-freshness="$freshness_state">
+<aside class="data-banner synthetic-banner" role="note" aria-label="$l_synthetic_label"><span><strong>$l_synthetic_title</strong> · $l_synthetic_text</span></aside>
+<nav class="breadcrumb" aria-label="$l_crumbs"><a href="$list_url">$l_briefs_title</a> / <span aria-current="page"><code class="ref" dir="ltr">$source_id@$revision</code></span></nav>
+$back_link
+$superseded
+<section class="card stack-sm" aria-labelledby="meta-h">
+<div class="row row-between"><h2 id="meta-h" class="card-title">$l_source_meta</h2><span class="chip" data-state="$freshness_state">$freshness_label</span></div>
+<dl class="kv">
+<dt>$l_source_family</dt><dd><code class="ref" dir="ltr">$family</code></dd>
+<dt>$l_col_category</dt><dd>$category_label</dd>
+<dt>$l_source_owner</dt><dd><code class="ref" dir="ltr">$owner</code></dd>
+<dt>$l_field_market</dt><dd>$market_label <code class="ref" dir="ltr">$market</code></dd>
+<dt>$l_source_language</dt><dd>$language_label <code class="ref" dir="ltr">$language</code></dd>
+<dt>$l_col_observed</dt><dd><span class="range" dir="ltr"><time datetime="$observed_from">$observed_from</time> – <time datetime="$observed_to">$observed_to</time></span></dd>
+<dt>$l_source_published</dt><dd><time dir="ltr" datetime="$published_on">$published_on</time></dd>
+<dt>$l_source_ingested</dt><dd><time dir="ltr" datetime="$ingested_at">$ingested_at</time></dd>
+$value_row
+<dt>$l_source_rights</dt><dd><code class="ref" dir="ltr">$rights</code> <span class="chip synthetic-chip">$l_synthetic_chip</span></dd>
+<dt>$l_provenance</dt><dd><code class="ref" dir="ltr">$provenance_mode</code></dd>
+<dt>$l_source_digest</dt><dd><code class="ref" dir="ltr">$digest</code></dd>
+$predecessor_row
+<dt>$l_source_citation</dt><dd><code class="ref" dir="ltr">$citation_url</code></dd>
+</dl>
+</section>
+<section class="card stack-sm" aria-labelledby="fresh-h"><h2 id="fresh-h" class="card-title">$l_freshness_title</h2>
+<p>$policy_label</p>
+<dl class="kv"><dt>$l_col_expires</dt><dd><time dir="ltr" datetime="$valid_until">$valid_until</time></dd><dt>$l_policy_digest</dt><dd><code class="ref" dir="ltr">$policy_digest</code></dd><dt>$l_evaluated_at</dt><dd>$evaluated_at</dd></dl>
+<p class="small"><span class="chip" data-state="$freshness_state">$freshness_label</span> $freshness_note</p>
+</section>
+<section class="card stack-sm" aria-labelledby="excerpt-h"><h2 id="excerpt-h" class="card-title">$l_excerpt_title</h2>
+<figure class="passage" id="passage" tabindex="-1"$cited_attr><figcaption><code class="ref" dir="ltr">$locator</code> <span class="small muted">$l_excerpt_quoted <code class="ref" dir="ltr">$language</code></span></figcaption><blockquote lang="$language" dir="auto">$excerpt</blockquote></figure>
+<p class="small muted">$l_excerpt_inert</p>
+</section>
+</div>

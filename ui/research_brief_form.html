@@ -1,0 +1,30 @@
+<div class="page research" data-view="brief-form" data-mode="$form_mode">
+<aside class="data-banner synthetic-banner" role="note" aria-label="$l_synthetic_label"><span><strong>$l_synthetic_title</strong> · $l_synthetic_text</span></aside>
+<nav class="breadcrumb" aria-label="$l_crumbs"><a href="$list_url">$l_briefs_title</a> / <span aria-current="page">$form_heading</span></nav>
+<p class="lead view-lead">$l_form_lead</p>
+$notice
+$form_errors
+<form method="post" action="$form_action" class="stack research-form" novalidate>
+<input type="hidden" name="expected_revision" value="$expected_revision">
+<input type="hidden" name="vocabulary_revision" value="$vocabulary_revision">
+$brief_id_field
+<div class="field" data-field="question"><label for="question">$l_field_question <span class="required" aria-hidden="true">*</span></label><p class="hint" id="question-hint">$l_field_question_hint</p><textarea id="question" name="question" rows="3" maxlength="1000" dir="auto" required aria-describedby="question-hint question-error"$question_invalid_attr>$question_value</textarea><p class="field-error" id="question-error">$question_error</p></div>
+<fieldset class="field choice-group" id="intended_use" tabindex="-1" aria-describedby="intended_use-hint intended_use-error"$intended_use_invalid_attr><legend>$l_field_intended_use <span class="required" aria-hidden="true">*</span></legend><p class="hint" id="intended_use-hint">$l_field_intended_use_hint</p>$intended_use_choices<p class="field-error" id="intended_use-error">$intended_use_error</p><div class="field custom-field" data-field="intended_use_custom"><label for="intended_use_custom">$l_field_intended_use_custom</label><p class="hint" id="intended_use_custom-hint">$l_field_intended_use_custom_hint</p><input id="intended_use_custom" name="intended_use_custom" maxlength="240" dir="auto" autocomplete="off" aria-describedby="intended_use_custom-hint intended_use_custom-error" value="$intended_use_custom_value"$intended_use_custom_invalid_attr><p class="field-error" id="intended_use_custom-error">$intended_use_custom_error</p></div></fieldset>
+<fieldset class="field choice-group" id="products" tabindex="-1" aria-describedby="products-hint products-error"$products_invalid_attr><legend>$l_field_products <span class="required" aria-hidden="true">*</span></legend><p class="hint" id="products-hint">$l_field_products_hint</p>$product_choices<p class="field-error" id="products-error">$products_error</p></fieldset>
+<div class="form-row">
+<div class="field" data-field="market"><label for="market">$l_field_market <span class="required" aria-hidden="true">*</span></label><select id="market" name="market" required aria-describedby="market-error"$market_invalid_attr>$market_options</select><p class="field-error" id="market-error">$market_error</p></div>
+<div class="field" data-field="language"><label for="language">$l_field_language <span class="required" aria-hidden="true">*</span></label><select id="language" name="language" required aria-describedby="language-hint language-error"$language_invalid_attr>$language_options</select><p class="hint" id="language-hint">$l_field_language_hint</p><p class="field-error" id="language-error">$language_error</p></div>
+</div>
+<div class="form-row">
+<div class="field" data-field="dialect"><label for="dialect">$l_field_dialect <span class="required" aria-hidden="true">*</span></label><select id="dialect" name="dialect" required aria-describedby="dialect-hint dialect-error"$dialect_invalid_attr>$dialect_options</select><p class="hint" id="dialect-hint">$l_field_dialect_hint</p><p class="field-error" id="dialect-error">$dialect_error</p><label for="dialect_custom">$l_field_dialect_custom</label><p class="hint" id="dialect_custom-hint">$l_field_dialect_custom_hint</p><input id="dialect_custom" name="dialect_custom" maxlength="64" dir="auto" autocomplete="off" aria-describedby="dialect_custom-hint dialect_custom-error" value="$dialect_custom_value"$dialect_custom_invalid_attr><p class="field-error" id="dialect_custom-error">$dialect_custom_error</p></div>
+<fieldset class="field choice-group" id="register" tabindex="-1" aria-describedby="register-hint register-error"$register_invalid_attr><legend>$l_field_register <span class="required" aria-hidden="true">*</span></legend><p class="hint" id="register-hint">$l_field_register_hint</p>$register_choices<p class="field-error" id="register-error">$register_error</p></fieldset>
+</div>
+<div class="form-row">
+<div class="field" data-field="observed_from"><label for="observed_from">$l_field_observed_from <span class="required" aria-hidden="true">*</span></label><input id="observed_from" name="observed_from" type="date" dir="ltr" class="num" required aria-describedby="observed_from-error" value="$observed_from_value"$observed_from_invalid_attr><p class="field-error" id="observed_from-error">$observed_from_error</p></div>
+<div class="field" data-field="observed_to"><label for="observed_to">$l_field_observed_to <span class="required" aria-hidden="true">*</span></label><input id="observed_to" name="observed_to" type="date" dir="ltr" class="num" required aria-describedby="observed_to-error" value="$observed_to_value"$observed_to_invalid_attr><p class="field-error" id="observed_to-error">$observed_to_error</p></div>
+</div>
+<fieldset class="field choice-group" id="sources" tabindex="-1" aria-describedby="sources-hint sources-error"$sources_invalid_attr><legend>$l_field_sources</legend><p class="hint" id="sources-hint">$l_field_sources_hint</p>$source_choices<p class="field-error" id="sources-error">$sources_error</p></fieldset>
+<div class="actions-row"><button type="submit" class="btn btn-primary">$submit_label</button><a class="btn btn-ghost" href="$cancel_url">$l_cancel</a></div>
+<p class="small muted">$l_form_revision_note</p>
+</form>
+</div>
