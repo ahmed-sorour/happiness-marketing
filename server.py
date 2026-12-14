@@ -293,9 +293,6 @@ class Handler(BaseHTTPRequestHandler):
                     return self.error_page(400)
                 db.commit()
                 return self.json_response(result)
-            execution = research_execution_web.ROUTE.fullmatch(path)
-            if execution:
-                return research_execution_web.handle(self, execution, brands)
             match = director_web.ROUTE.fullmatch(path)
             if match:
                 route = director_web.ACTIONS.get((self.command, match[2], match[4]))
@@ -303,6 +300,9 @@ class Handler(BaseHTTPRequestHandler):
                     if match[1] not in brands:
                         return self.error_page(404)
                     return director_web.handle(self, db, match, route, brands, self.path.partition("?")[2])
+            execution = research_execution_web.ROUTE.fullmatch(path)
+            if execution:
+                return research_execution_web.handle(self, execution, brands)
             if self.command == "GET" and path == "/":
                 cards = "".join(render("card", brand_id=escape(key), name=escape(name))
                                 for key, name in brands.items())
