@@ -1,0 +1,136 @@
+<div class="page director" data-view="run">
+<aside class="data-banner synthetic-banner" role="note" aria-label="$l_synthetic_label"><strong>$l_synthetic_title</strong> · $l_synthetic_text</aside>
+<nav class="breadcrumb" aria-label="$l_crumbs"><a href="../proposals/$proposal_id">$l_plan_proposal <span class="num">#$proposal_id</span></a> / <a href="../proposals/$proposal_id/execution-plan">$l_plan_title</a> / <a href="$grant_url">$l_grant_title <span class="num">#$grant_id</span></a> / <span aria-current="page">$l_run_title <span class="num">#$run_id</span></span></nav>
+<p class="lead view-lead">$l_run_live_note</p>
+<nav class="section-nav" aria-label="$l_run_sections"><a href="#steps">$l_plan_steps</a><a href="#graph">$l_graph_title</a><a href="#artifacts">$l_art_title</a><a href="#usage">$l_usage_title</a><a href="#audit">$l_audit_title</a></nav>
+<p class="visually-hidden" role="status" id="run-announce"></p>
+<div id="run-live" data-status="$status" data-status-label="$status_label" data-refresh-after="$refresh_after" data-close-reason="$close_reason">
+<section class="card stack-sm" aria-labelledby="run-h">
+<div class="row row-between"><h2 id="run-h" class="card-title">$l_run_status</h2><span class="chip" data-state="$status">$status_label</span></div>
+<div class="progress-line"><progress id="run-progress" max="$progress_total" value="$progress_done" data-state="$status" aria-label="$l_run_progress"></progress><span class="small"><span class="num">$progress_done</span> / <span class="num">$progress_total</span> $l_run_progress_unit</span></div>
+<dl class="kv">
+<dt>$l_run_started</dt><dd><time dir="ltr" datetime="$created_at">$created_at</time></dd>
+<dt>$l_run_finished</dt><dd><time dir="ltr" datetime="$finished_at">$finished_at</time></dd>
+<dt>$l_run_wake</dt><dd><time dir="ltr" datetime="$next_wake">$next_wake</time></dd>
+<dt>$l_run_grant</dt><dd><a href="$grant_url" class="num">#$grant_id</a></dd>
+</dl>
+<div class="actions-row"><a class="btn btn-sm btn-ghost" href="$run_id">$l_run_refresh</a>$cancel_form</div>
+</section>
+<div class="section run-notices">
+<div class="alert rn rn-failed" data-tone="danger"><div><p><strong>$l_run_failed</strong></p><p class="rn-detail">$run_notice</p><p>$l_run_rerun <a href="$rerun_url">$l_run_rerun_go</a></p></div></div>
+<div class="alert rn rn-succeeded" data-tone="success"><div><p><strong>$l_run_succeeded</strong></p><p><a href="$rerun_url">$l_run_rerun_go</a></p></div></div>
+<div class="alert rn rn-closed" data-tone="warning"><div><p><strong class="rc rc-cancelled">$l_run_closed_cancelled</strong><strong class="rc rc-revoked">$l_run_closed_revoked</strong><strong class="rc rc-expired">$l_run_closed_expired</strong><strong class="rc rc-approval_changed">$l_run_closed_approval_changed</strong><strong class="rc rc-plan_changed">$l_run_closed_plan_changed</strong></p><p>$l_run_closed_after <a href="$rerun_url">$l_run_rerun_go</a></p></div></div>
+</div>
+<section class="section" id="steps" aria-labelledby="steps-h"><h2 id="steps-h">$l_plan_steps</h2>
+<div class="table-wrap" role="region" aria-labelledby="steps-h" tabindex="0"><table class="table node-table" id="steps-table"><thead><tr><th scope="col">$l_col_step</th><th scope="col">$l_col_agent</th><th scope="col">$l_col_needs</th><th scope="col">$l_col_status</th><th scope="col">$l_col_attempt</th><th scope="col">$l_col_last</th><th scope="col">$l_col_task</th></tr></thead><tbody>$node_rows</tbody></table></div>
+</section>
+<section class="section" id="graph" aria-labelledby="graph-h"><h2 id="graph-h">$l_graph_title</h2><p class="small muted">$l_graph_lead</p>
+<div class="graph-wrap" data-graph data-label="$l_graph_img"></div>
+</section>
+<section class="section" id="artifacts" aria-labelledby="art-h"><h2 id="art-h">$l_art_title</h2><p class="small muted">$l_art_lead</p><div class="stack artifact-list" data-empty="$l_art_none">$artifact_rows</div></section>
+<section class="section" id="usage" aria-labelledby="usage-h"><h2 id="usage-h">$l_usage_title</h2><p class="small muted">$l_usage_lead</p>
+<div class="metric-cards">
+<div class="card metric" data-prov="estimate"><span class="prov" data-prov="estimate">$l_prov_estimate</span><span class="small">$estimate_label</span><span class="metric-value num" dir="ltr">$$$estimated_usd</span><span class="small muted"><span class="num">$estimated_microusd</span> $l_unit_micro</span></div>
+<div class="card metric metric-actual"><span class="prov" data-prov="actual">$l_prov_actual</span><span class="small">$l_cost_actual</span><span class="metric-value num" dir="ltr">$actual_usd</span></div>
+<div class="card metric"><span class="small">$l_usage_ceiling</span><span class="metric-value num" dir="ltr">$ceiling_percent%</span><div class="meter" aria-hidden="true"><span style="width:$ceiling_percent%"></span></div><span class="small muted"><span class="num">$used_tokens</span> / <span class="num">$ceiling_tokens</span> $l_unit_tokens</span>
+<dl class="kv small"><dt>$l_usage_settled</dt><dd class="num">$settled_tokens</dd><dt>$l_usage_reserved</dt><dd class="num">$reserved_tokens</dd><dt>$l_usage_unknown_n</dt><dd class="num">$unknown_attempts</dd></dl></div>
+</div>
+<h3 id="attempts-h">$l_usage_attempts</h3>
+<div class="table-wrap" role="region" aria-labelledby="attempts-h" tabindex="0"><table class="table usage-table"><thead><tr><th scope="col">$l_col_step</th><th scope="col">$l_col_attempt</th><th scope="col">$l_col_status</th><th scope="col" class="n">$l_usage_col_in</th><th scope="col" class="n">$l_usage_col_out</th><th scope="col" class="n">$l_usage_col_charged</th><th scope="col" class="n">$l_usage_col_estimate</th></tr></thead>
+<tbody>$usage_rows</tbody></table></div>
+<p class="small muted">$l_usage_unknown_note</p>
+<details class="card section"><summary>$l_usage_formula</summary><p class="small">$l_usage_formula_body <code class="ref" dir="ltr">$tariff</code></p></details>
+</section>
+</div>
+<section class="section" id="audit" aria-labelledby="audit-h"><h2 id="audit-h">$l_audit_title</h2><p class="small muted">$l_audit_lead</p>
+<p class="small muted" id="audit-range" tabindex="-1">$l_audit_range <span class="num" dir="ltr">$audit_range</span></p>
+<div class="table-wrap" role="region" aria-labelledby="audit-h" tabindex="0"><table class="table audit-table"><thead><tr><th scope="col">$l_audit_col_seq</th><th scope="col">$l_audit_col_at</th><th scope="col">$l_audit_col_actor</th><th scope="col">$l_audit_col_what</th><th scope="col">$l_audit_col_step</th></tr></thead><tbody>$audit_rows</tbody></table></div>
+<nav class="pager section" aria-label="$l_audit_pages"><a class="btn btn-sm" id="audit-start" href="$audit_start_url">$l_audit_start</a><a class="btn btn-sm" id="audit-prev" href="$audit_prev_url">$l_audit_prev</a><a class="btn btn-sm" id="audit-next" href="$audit_next_url">$l_audit_next</a><p class="small muted audit-end">$l_audit_caught_up</p></nav>
+</section>
+<script>
+(function () {
+  var NS = "http://www.w3.org/2000/svg";
+  function el(name, attrs) { var e = document.createElementNS(NS, name); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
+  // Draw the dependency graph from the steps table: the table is the source and the no-script fallback.
+  function drawGraph() {
+    var wrap = document.querySelector("[data-graph]"); if (!wrap) return;
+    var rows = Array.prototype.slice.call(document.querySelectorAll("#steps-table tbody tr[data-node]"));
+    var nodes = {}, order = [];
+    rows.forEach(function (r) {
+      var key = r.getAttribute("data-node"), chip = r.querySelector("td .chip");
+      nodes[key] = { key: key, needs: (r.getAttribute("data-needs") || "").split(" ").filter(Boolean), state: r.getAttribute("data-state"),
+        name: r.querySelector("th .node-name").textContent.trim(), stateLabel: chip ? chip.textContent.trim() : "" };
+      order.push(key);
+    });
+    function depth(k) { var n = nodes[k]; if (n.depth == null) n.depth = n.needs.length ? 1 + Math.max.apply(null, n.needs.map(depth)) : 0; return n.depth; }
+    order.forEach(depth);
+    var layers = []; order.forEach(function (k) { (layers[nodes[k].depth] = layers[nodes[k].depth] || []).push(k); });
+    var narrow = narrowQuery.matches, rtl = document.documentElement.dir === "rtl";
+    var NW = narrow ? 148 : 176, NH = 60, GAP_MAIN = narrow ? 92 : 56, GAP_CROSS = 24, PAD = 16;
+    var maxCross = Math.max.apply(null, layers.map(function (l) { return l.length; }));
+    var mainLen = layers.length, W, H;
+    if (narrow) { W = PAD * 2 + maxCross * NW + (maxCross - 1) * GAP_CROSS; H = PAD * 2 + mainLen * NH + (mainLen - 1) * GAP_MAIN; }
+    else { W = PAD * 2 + mainLen * NW + (mainLen - 1) * GAP_MAIN; H = PAD * 2 + maxCross * NH + (maxCross - 1) * GAP_CROSS; }
+    layers.forEach(function (layer, d) {
+      layer.forEach(function (k, i) {
+        var x, y;
+        if (narrow) { x = PAD + i * (NW + GAP_CROSS); y = PAD + d * (NH + GAP_MAIN); }
+        else { x = PAD + d * (NW + GAP_MAIN); y = PAD + i * (NH + GAP_CROSS); }
+        if (rtl) x = W - x - NW;
+        nodes[k].x = x; nodes[k].y = y;
+      });
+    });
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": wrap.getAttribute("data-label"), "data-orientation": narrow ? "vertical" : "horizontal" });
+    var defs = el("defs", {}), marker = el("marker", { id: "arrow", viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" });
+    marker.appendChild(el("path", { d: "M0 0 L10 5 L0 10 z", "class": "graph-arrow" })); defs.appendChild(marker); svg.appendChild(defs);
+    order.forEach(function (k) {
+      var b = nodes[k];
+      b.needs.forEach(function (p) {
+        var a = nodes[p], x1, y1, x2, y2, d;
+        if (narrow) { x1 = a.x + NW / 2; y1 = a.y + NH; x2 = b.x + NW / 2; y2 = b.y; d = "M" + x1 + " " + y1 + " C" + x1 + " " + (y1 + 40) + " " + x2 + " " + (y2 - 40) + " " + x2 + " " + y2; }
+        else { x1 = rtl ? a.x : a.x + NW; y1 = a.y + NH / 2; x2 = rtl ? b.x + NW : b.x; y2 = b.y + NH / 2; var m = (x1 + x2) / 2; d = "M" + x1 + " " + y1 + " C" + m + " " + y1 + " " + m + " " + y2 + " " + x2 + " " + y2; }
+        svg.appendChild(el("path", { d: d, "class": "graph-edge", "data-from": p, "data-to": k, "marker-end": "url(#arrow)" }));
+      });
+    });
+    order.forEach(function (k) {
+      var n = nodes[k], g = el("g", { "class": "graph-node", "data-node": k, "data-state": n.state });
+      g.appendChild(el("rect", { x: n.x, y: n.y, width: NW, height: NH, rx: 10 }));
+      var t1 = el("text", { x: n.x + NW / 2, y: n.y + 25, "text-anchor": "middle", "class": "g-title" }); t1.textContent = n.name;
+      var t2 = el("text", { x: n.x + NW / 2, y: n.y + 45, "text-anchor": "middle", "class": "g-state" }); t2.textContent = n.stateLabel;
+      var tip = el("title", {}); tip.textContent = n.name + " · " + n.stateLabel;
+      g.appendChild(tip); g.appendChild(t1); g.appendChild(t2); svg.appendChild(g);
+    });
+    wrap.innerHTML = ""; wrap.appendChild(svg);
+    // Fit long step names inside their box: smaller type first, then an ellipsis (the full name stays in <title> and the table).
+    Array.prototype.forEach.call(svg.querySelectorAll(".g-title"), function (t) {
+      var room = NW - 16, size = 15, full = t.textContent;
+      while (t.getComputedTextLength() > room && size > 11) { size -= 1; t.style.fontSize = size + "px"; }
+      while (t.getComputedTextLength() > room && t.textContent.length > 4) t.textContent = t.textContent.slice(0, -2) + "…";
+      if (t.textContent !== full) t.setAttribute("data-truncated", "");
+    });
+  }
+  var narrowQuery = window.matchMedia("(max-width: 599px)");
+  drawGraph();
+  if (narrowQuery.addEventListener) narrowQuery.addEventListener("change", drawGraph);
+  // Read-only refresh of the live region while the run is active. It never posts and never drives the worker.
+  function schedule(seconds) { if (seconds > 0) setTimeout(poll, Math.max(seconds, 2) * 1000); }
+  function poll() {
+    var live = document.getElementById("run-live");
+    if (live.contains(document.activeElement) || live.querySelector("details[open]")) { schedule(5); return; }
+    fetch(location.pathname + location.search, { credentials: "same-origin", headers: { Accept: "text/html" } })
+      .then(function (r) { return r.ok ? r.text() : null; })
+      .then(function (html) {
+        if (!html) { schedule(15); return; }
+        var next = new DOMParser().parseFromString(html, "text/html").getElementById("run-live");
+        if (!next) return;
+        var changed = next.getAttribute("data-status") !== live.getAttribute("data-status");
+        live.replaceWith(document.importNode(next, true)); drawGraph();
+        if (changed) document.getElementById("run-announce").textContent = next.getAttribute("data-status-label");
+        schedule(after(next));
+      }, function () { schedule(15); });
+  }
+  function after(node) { var v = node.getAttribute("data-refresh-after"); return v === "" ? 0 : Math.max(parseInt(v, 10) || 0, 2); }
+  if (window.fetch && window.DOMParser) schedule(after(document.getElementById("run-live")));
+})();
+</script>
+</div>

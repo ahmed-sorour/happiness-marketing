@@ -49,10 +49,31 @@ python3 server.py --db /tmp/parity.sqlite3 --port 3101
 ```bash
 node ui/tools/check_server_parity.cjs http://localhost:8765 http://localhost:3101
 ```
+WP5 Director pages (plan, grant, run) on the merged WP4 service with synthetic fixtures, in Arabic and English, with contract checks, then browser checks (direction, focus, overflow, graph, keyboard confirmations, unknown usage, axe):
+```bash
+python3 ui/tools/render_wp5.py /tmp/ui-wp5
+```
+```bash
+node ui/tools/check_wp5_pages.cjs /tmp/ui-wp5 /tmp/ui-wp5-shots path/to/axe.min.js
+```
+```bash
+node ui/tools/check_pages.cjs /tmp/ui-wp5/ar /tmp/ui-wp5-ar-shots path/to/axe.min.js
+```
+Run the same templates on the served WP5 application (a checkout of Draft #12; `--label-fields` stands in for the label binding requested there):
+```bash
+python3 ui/tools/check_wp5_server.py PATH/TO/pr12-checkout /tmp/ui-wp5-served --ui ui --label-fields
+```
+
+Drive every WP5 workflow over HTTP on a combined checkout (#12's backend with this `ui/`), in Arabic and English, with the real server and worker thread. Then run a keyboard-only pass in Chromium and the browser checks on the saved pages:
+```bash
+python3 ui/tools/check_wp5_http.py PATH/TO/combined-checkout /tmp/ui-wp5-http
+node ui/tools/check_wp5_pages.cjs /tmp/ui-wp5-http /tmp/ui-wp5-http-shots path/to/axe.min.js
+```
 Needs `playwright`; the axe and template-preview arguments are optional (`npm i axe-core` anywhere and pass `node_modules/axe-core/axe.min.js`).
 
 ## Status
 - Server templates for A1–A7 are **live** in `ui/` (PR #1 merged to `main` as `4fc9326`). `server.py` takes none of its compatibility fallbacks; the server's own suite and the integration and parity checks pass (`docs/integration.md`).
 - Prototype of J1 plus B1–B8 behaviours (incl. stale-version conflict and repeat-approval no-op; task kinds copy/design/video/voice): ready for product review. **All data is invented.**
 - WP3 lifecycle screens (proposal page, change requests, approval, production tasks, 409 / 400 / 503 states): **wired** in `ui/{name}.html` and `ui/labels.json` on the C1–C8 contract and the M1–M7/C9 wiring agreement (PR #5, merged to `main` @ `8f1c582`); verified directly on the integrated server (`docs/wp3-wiring.md` §0). The brand page lists every proposal with its status and a detail link (C2).
+- WP5 Director templates (`ui/director_*.html`, `ui/execution_item.html`, Arabic and English labels): **prepared as an overlay on Draft #12's named slots, not wired**. Validated on #12's served-state matrix with the one requested label binding; bindings and requests in `docs/wp5-templates.md`. Synthetic mode is always shown.
 - Other modules: IA and journeys documented; UI not started.

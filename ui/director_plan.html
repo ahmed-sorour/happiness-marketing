@@ -1,0 +1,37 @@
+<div class="page director" data-view="plan">
+<aside class="data-banner synthetic-banner" role="note" aria-label="$l_synthetic_label"><strong>$l_synthetic_title</strong> · $l_synthetic_text</aside>
+<nav class="breadcrumb" aria-label="$l_crumbs"><a href="../$proposal_id"><bdi>$proposal_title</bdi></a> / <span aria-current="page">$l_plan_title</span></nav>
+<p class="lead view-lead">$l_plan_lead</p>
+<div class="review">
+<div class="review-content stack-lg">
+<section class="card" aria-labelledby="scope-h"><h2 id="scope-h">$l_plan_scope</h2>
+<dl class="kv">
+<dt>$l_plan_proposal</dt><dd><bdi>$proposal_title</bdi></dd>
+<dt>$l_plan_version</dt><dd class="num">$approved_version</dd>
+<dt>$l_plan_approval</dt><dd class="num">#$approval_id</dd>
+<dt>$l_plan_digest</dt><dd><code class="ref" dir="ltr">$digest</code></dd>
+<dt>$l_plan_lifetime</dt><dd><span class="num">$lifetime_minutes</span> $l_plan_lifetime_unit</dd>
+<dt>$l_plan_attempts</dt><dd class="num">$attempt_limit</dd>
+<dt>$l_plan_lease</dt><dd><span class="num">$lease_seconds</span> $l_unit_seconds</dd>
+<dt>$l_plan_ceiling</dt><dd><span class="num">$ceiling_tokens</span> $l_unit_tokens</dd>
+</dl>
+<form method="get" class="ceiling-form" novalidate>
+<input type="hidden" name="version" value="$approved_version"><input type="hidden" name="approval" value="$approval_id">
+<div class="field"><label for="ceiling">$l_plan_ceiling <span class="hint">$l_ceiling_hint</span></label>
+<div class="row"><input id="ceiling" name="ceiling" class="num" dir="ltr" inputmode="numeric" autocomplete="off" value="$ceiling_value"$ceiling_invalid_attr><button type="submit" class="btn">$l_ceiling_apply</button></div>
+<p class="field-error" id="ceiling-error" role="alert">$ceiling_error</p></div>
+</form>
+</section>
+<section class="card" aria-labelledby="steps-h"><h2 id="steps-h">$l_plan_steps</h2>
+<div class="table-wrap" role="region" aria-labelledby="steps-h" tabindex="0"><table class="table node-table" id="steps-table"><thead><tr><th scope="col">$l_col_step</th><th scope="col">$l_col_agent</th><th scope="col">$l_col_needs</th><th scope="col">$l_col_status</th><th scope="col">$l_col_attempt</th><th scope="col">$l_col_last</th><th scope="col">$l_col_task</th></tr></thead><tbody>$node_rows</tbody></table></div>
+</section>
+<section class="card" aria-labelledby="cost-h"><h2 id="cost-h">$l_plan_cost</h2>
+<div class="metric metric-actual"><span class="prov" data-prov="actual">$l_prov_actual</span><span class="small">$l_cost_actual</span><span class="metric-value num" dir="ltr">$l_cost_zero</span></div>
+<p class="small muted">$l_plan_cost_note</p></section>
+</div>
+<aside class="card decision-panel" aria-labelledby="auth-h"><h2 id="auth-h" class="panel-title">$l_auth_title</h2>
+<p class="alert auth-done" data-tone="success">$l_auth_done</p><p class="alert auth-blocked" data-tone="warning">$l_auth_blocked</p>
+$authorize_form$grant_link
+<p class="small muted">$l_auth_single</p></aside>
+</div>
+</div>

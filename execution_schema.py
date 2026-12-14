@@ -48,3 +48,15 @@ def initialize(db):
                 db.execute("DROP TRIGGER IF EXISTS wp4_production_task_UPDATE")
             db.execute(f"""CREATE TRIGGER IF NOT EXISTS wp4_{table}_{op} BEFORE {operation} ON {table}
                 {when} BEGIN SELECT RAISE(ABORT,'Immutable execution identity or record'); END""")
+
+    # REPLACE can suppress implicit DELETE triggers on connections with default pragmas.
+    for table in (*immutable, "production_task", "execution_attempt"):
+        columns = db.execute(f"PRAGMA table_info({table})").fetchall()
+        keys = [[c[1] for c in columns if c[5]]]
+        for index in db.execute(f"PRAGMA index_list({table})"):
+            if index[2]:
+                keys.append([r[2] for r in db.execute(f"PRAGMA index_info({index[1]})")])
+        conditions = ["(" + " AND ".join(f"{col}=NEW.{col}" for col in key) + ")" for key in keys]
+        db.execute(f"""CREATE TRIGGER IF NOT EXISTS wp5_{table}_replace BEFORE INSERT ON {table}
+            WHEN EXISTS(SELECT 1 FROM {table} WHERE {' OR '.join(conditions)})
+            BEGIN SELECT RAISE(ABORT,'Immutable execution identity or record'); END""")

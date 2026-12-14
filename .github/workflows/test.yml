@@ -42,6 +42,7 @@ jobs:
         run: |
           python ui/tools/render_wp3.py "$RUNNER_TEMP/wp3"
           python ui/tools/check_wp3_server.py . "$RUNNER_TEMP/wp3-server"
+          WP5_BROWSER_PAGES="$RUNNER_TEMP/wp5" python -m unittest test_director_web.ApplicationTest.test_served_browser_states
       - name: Check desktop and mobile layout, focus and accessibility
         env:
           NODE_PATH: ${{ github.workspace }}/.github/wp3-browser/node_modules
@@ -50,7 +51,7 @@ jobs:
           axe_bundle="$NODE_PATH/axe-core/axe.min.js"
           test -s "$axe_bundle"
           shopt -s nullglob
-          for pages in wp3 wp3-server; do
+          for pages in wp3 wp3-server wp5; do
             fixtures=("$RUNNER_TEMP/$pages"/*.html)
             (( ${#fixtures[@]} > 0 ))
             log="$RUNNER_TEMP/$pages-browser.log"
@@ -59,3 +60,57 @@ jobs:
             scans=$(grep -cE '^PASS (desktop|mobile) .*: axe WCAG 2\.2 AA$' "$log")
             (( scans == 2 * ${#fixtures[@]} ))
           done
+
+  wp5-closure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.22.0'
+      - run: npm ci --prefix .github/wp3-browser --ignore-scripts --no-audit --no-fund
+      - run: .github/wp3-browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify combined Python, HTTP and keyboard workflows
+        env:
+          NODE_PATH: ${{ github.workspace }}/.github/wp3-browser/node_modules
+        run: |
+          python ui/tools/check_wp5_server.py . "$RUNNER_TEMP/matrix"
+          python ui/tools/check_wp5_http.py . "$RUNNER_TEMP/served"
+      - name: Verify bilingual browser, accessibility and layout checks
+        env:
+          NODE_PATH: ${{ github.workspace }}/.github/wp3-browser/node_modules
+        run: |
+          axe="$NODE_PATH/axe-core/axe.min.js"
+          test -s "$axe"
+          for suite in served matrix; do
+            node ui/tools/check_wp5_pages.cjs "$RUNNER_TEMP/$suite" "$RUNNER_TEMP/$suite-shots" "$axe"
+            node ui/tools/check_pages.cjs "$RUNNER_TEMP/$suite/ar" "$RUNNER_TEMP/$suite-ar-shots" "$axe"
+          done
+      - name: Check prototype shell entry point
+        env:
+          NODE_PATH: ${{ github.workspace }}/.github/wp3-browser/node_modules
+        run: |
+          python -m http.server --bind 127.0.0.1 --directory ui 8765 > "$RUNNER_TEMP/proto.log" 2>&1 &
+          trap 'kill $!' EXIT
+          node <<'JS'
+          const { chromium } = require("playwright");
+          (async () => {
+            const browser = await chromium.launch();
+            try {
+              const page = await browser.newPage();
+              await page.goto("http://127.0.0.1:8765/prototype/index.html#/");
+              const response = await page.evaluate(() => window.HM_SERVER.request("GET", "/"));
+              if (response.status !== 200 || !response.html.includes('lang="ar" dir="rtl"')) {
+                throw new Error("Prototype workspace failed to render its Arabic shell");
+              }
+            } finally {
+              await browser.close();
+            }
+          })().catch(error => { console.error(error); process.exitCode = 1; });
+          JS

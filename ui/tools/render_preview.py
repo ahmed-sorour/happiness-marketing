@@ -30,8 +30,12 @@ CONTRACT_SHA = "8f1c5829511f04fca1ebe4c23d323614f10e206b"  # main after PR #5 (A
 # Bindings the server passes per template at CONTRACT_SHA. F = trusted fragment, S = escaped scalar,
 # K = controlled slug / fixed token / server constant. A template may use a subset (extras are ignored
 # by substitute()), never anything outside this set.
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from page_locale import SHELL
+
 CONTRACT: dict[str, dict[str, str]] = {
-    "page.html": {"title": "S", "body": "F", "brand_nav": "F"},
+    "page.html": {**dict.fromkeys(SHELL["ar"], "K"), "title": "S", "body": "F", "brand_nav": "F"},
     "card.html": {"brand_id": "K", "name": "S"},
     "brand_nav_item.html": {"brand_id": "K", "name": "S", "current": "K"},
     "brand.html": {
@@ -59,6 +63,8 @@ LABEL_KEYS = {"title_required", "title_too_long", "brief_required", "brief_too_l
 # WP3 proposal-detail templates; their bindings and labels are checked by render_wp3.py.
 WP3_TEMPLATES = {"proposal_page.html", "version_item.html", "change_request_item.html", "task_item.html", "task_advance.html",
                  "notice.html", "actions_submit.html", "actions_review.html", "actions_resubmit.html"}
+# WP5 Director templates (director_*.html and execution_item.html); bindings, labels and pages: render_wp5.py.
+WP5_TEMPLATES = {p.name for p in Path(__file__).resolve().parents[1].glob("director_*.html")} | {"execution_item.html"}
 
 # Server constants at CONTRACT_SHA (copy owned by server.py today; see integration.md §3).
 PAGE_TITLE_BRANDS = "البراندات"
@@ -82,8 +88,8 @@ def render(template: str, /, **fields: object) -> str:
     return Template((TPL / template).read_text(encoding="utf-8")).substitute(fields)
 
 
-def page(title: str, body: str, status: int = 200, nav: str = "") -> str:
-    return render("page.html", title=html.escape(title), body=body, brand_nav=nav)
+def page(title: str, body: str, status: int = 200, nav: str = "", lang: str = "ar") -> str:
+    return render("page.html", **SHELL[lang], title=html.escape(title), body=body, brand_nav=nav)
 
 
 def brands_page() -> str:
@@ -143,8 +149,8 @@ def main(out: Path) -> int:
 
     # 1. Templates use only contract bindings, and every binding they need.
     on_disk = {p.name for p in TPL.glob("*.html")}
-    expected = set(CONTRACT) | WP3_TEMPLATES
-    check(on_disk == expected, f"template files == A1-A7 + C2 contract + WP3 set (extra={sorted(on_disk - expected)}, missing={sorted(expected - on_disk)})")
+    expected = set(CONTRACT) | WP3_TEMPLATES | WP5_TEMPLATES
+    check(on_disk == expected, f"template files == A1-A7 + C2 contract + WP3 + WP5 sets (extra={sorted(on_disk - expected)}, missing={sorted(expected - on_disk)})")
     for name in sorted(on_disk & set(CONTRACT)):
         ids = set(Template((TPL / name).read_text(encoding="utf-8")).get_identifiers())
         check(ids <= set(CONTRACT[name]), f"{name} uses only contract bindings {sorted(CONTRACT[name])} (found {sorted(ids)})")

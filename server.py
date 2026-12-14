@@ -7,6 +7,9 @@ from pathlib import Path
 from string import Template
 from urllib.parse import parse_qs
 
+import director_web
+from director_worker import Worker
+from page_locale import SHELL
 import lifecycle
 import proposal_view
 import store
@@ -15,6 +18,15 @@ ROOT = Path(__file__).resolve().parent
 UI = ROOT / "ui"
 DEFAULTS = {
     **proposal_view.DEFAULTS,
+    **{name:"$body" for name in ("director_plan","director_grant","director_run","director_notice")},
+    **{"director_"+name+"_form": '<form method="post" action="$action_url">$hidden_inputs<button>$button_label</button></form>'
+       for name in ("authorize","start","cancel","revoke")},
+    "director_node_row": "<p>$node_label · $state_label</p>",
+    "director_event": "<p>$seq · $event_label</p>",
+    "director_artifact": '<details id="artifact-$node_key"><summary>$node_label</summary><pre dir="auto">$raw_json</pre></details>',
+    "director_chip": '<span data-state="$state">$label</span>',
+    "director_usage_row": "<p>$node_key · $input_tokens / $output_tokens</p>",
+    "execution_item": '<p><a href="$grant_url">تفويض $grant_id · $grant_state_label</a> $run_link</p>',
     "error": "<p role='alert'>$status_code — $heading</p><p>$message</p>",
     "form_errors": "<p role='alert'>$title_error $brief_error</p>",
     "proposals_empty": "<p>لا توجد مقترحات بعد.</p>",
@@ -31,11 +43,20 @@ if (UI / "labels.json").exists():
     LABELS.update(json.loads((UI / "labels.json").read_text(encoding="utf-8")))
 
 
+director_web.LABELS.update(LABELS)
+
+
 def render(template_name, **fields):
+    if template_name.startswith("director_") or template_name == "execution_item":
+        labels = {"l_" + k[9:].replace(".", "_").replace("-", "_"): escape(v)
+                  for k,v in director_web.catalog.get().items() if k.startswith("director.")}
+        fields = {**labels, **fields}
     path = UI / f"{template_name}.html"
     source = path.read_text(encoding="utf-8") if path.exists() else DEFAULTS[template_name]
     # Supply slots missing from the original flat templates until #4 lands.
     slots = Template(source).get_identifiers()
+    if template_name == "proposal_page" and "execution_items" not in slots:
+        source += "$execution_items"
     if template_name == "brand" and "title_value" not in slots:
         source = "$form_errors" + source.replace(
             '<input name="title"', '<input name="title" value="$title_value"'
@@ -50,7 +71,14 @@ def render(template_name, **fields):
 
 
 class WorkspaceServer(ThreadingHTTPServer):
-    def __init__(self, address, db_path, tenant):
+    def __init__(self, address, db_path, tenant, *, lang="ar"):
+        if lang not in ("ar","en"):
+            raise ValueError("Unsupported workspace language")
+        self.lang = lang
+        self.catalog = director_web.LABELS
+        if lang == "en":
+            self.catalog = json.loads((UI / "labels.en.json").read_text(encoding="utf-8"))
+            self.catalog.setdefault("director.run.failed_after_budget", "“{step}” was refused another attempt after {n} attempts: over the token ceiling.")
         self.db_path = db_path
         self.tenant = tenant
         super().__init__(address, Handler)
@@ -60,7 +88,7 @@ class Handler(BaseHTTPRequestHandler):
     server: WorkspaceServer
 
     def page(self, title, body, status=200, nav=""):
-        data = render("page", title=escape(title), body=body, brand_nav=nav).encode()
+        data = render("page", **SHELL[self.server.lang], title=escape(title), body=body, brand_nav=nav).encode()
         self.send_response(status)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
@@ -142,6 +170,22 @@ class Handler(BaseHTTPRequestHandler):
             current = model["versions"][0]["version"] if model["versions"] else 0
             return self.json_response(dict(feedback, version=current, current_version=current,
                                            status=model["proposal"]["status"]), status)
+        if model["proposal"]["status"] == "approved":
+            try:
+                params = director_web.query(self.path.partition("?")[2], {"cursor"})
+                cursor = director_web.number(params.get("cursor", 0))
+            except (ValueError, director_web.Refusal):
+                return self.error_page(400)
+            director = director_web.Director(self.server.db_path, self.server.tenant, brand)
+            plan_url = f"/brands/{brand}/proposals/{proposal_id}/execution-plan"
+            items,more = director_web.history(db, director, proposal_id, cursor)
+            if self.wants_json():
+                return self.json_response(dict(proposal=dict(model["proposal"]),execution_items=items,
+                                               execution_plan_url=plan_url,execution_next_url=more))
+            model["execution_items"] = director_web.link(plan_url,director_web.copy("link.plan","معاينة خطة التنفيذ")) + "".join(
+                render("execution_item", **proposal_view.scalars(item),
+                       run_link=director_web.link(item["run_url"],director_web.copy("link.run","تشغيل {id} · {status}").format(id=item["run_id"],status=item["status_label"])))
+                for item in items) + director_web.link(more,director_web.copy("link.more","المزيد"))
         body = proposal_view.render_detail(model, feedback or {}, render, LABELS)
         return self.page(model["proposal"]["title"], body, status, self.brand_nav(brand, brands))
 
@@ -193,12 +237,19 @@ class Handler(BaseHTTPRequestHandler):
         self.dispatch()
 
     def dispatch(self):
+        token = director_web.catalog.set(self.server.catalog)
+        try:
+            self.dispatch_localized()
+        finally:
+            director_web.catalog.reset(token)
+
+    def dispatch_localized(self):
         if not self.allowed():
             return self.error_page(403)
         try:
             self.workspace_request()
         except store.sqlite3.DatabaseError:
-            self.error_page(503)
+            director_web.unavailable(self)
 
     def workspace_request(self):
         path = self.path.partition("?")[0]
@@ -206,8 +257,15 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 store.verify_identity(db, self.server.tenant)
             except ValueError:
-                return self.error_page(503)
+                return director_web.unavailable(self)
             brands = dict(store.brands(db))
+            match = director_web.ROUTE.fullmatch(path)
+            if match:
+                route = director_web.ACTIONS.get((self.command, match[2], match[4]))
+                if route:
+                    if match[1] not in brands:
+                        return self.error_page(404)
+                    return director_web.handle(self, db, match, route, brands, self.path.partition("?")[2])
             if self.command == "GET" and path == "/":
                 cards = "".join(render("card", brand_id=escape(key), name=escape(name))
                                 for key, name in brands.items())
@@ -248,10 +306,18 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--db")
     parser.add_argument("--tenant", choices=store.FIXTURES, default="pilot")
+    parser.add_argument("--lang", choices=("ar","en"), default="ar")
     parser.add_argument("--port", type=int, default=3000)
     args = parser.parse_args()
     filename = "marketing.sqlite3" if args.tenant == "pilot" else f"{args.tenant}.sqlite3"
     args.db = args.db or str(ROOT / ".local" / filename)
     store.initialize(args.db, args.tenant)
-    server = WorkspaceServer(("127.0.0.1", args.port), args.db, args.tenant)
-    server.serve_forever()
+    server = WorkspaceServer(("127.0.0.1", args.port), args.db, args.tenant, lang=args.lang)
+    worker = Worker(args.db, args.tenant)
+    worker.start()
+    try:
+        server.serve_forever()
+    finally:
+        worker.stopped.set()
+        worker.join()
+        server.server_close()

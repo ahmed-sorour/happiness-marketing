@@ -124,4 +124,4 @@ def render_detail(model, feedback, render, labels):
             for key, value in values.items() if key in ("title", "brief", "comment") and key not in editable)
         fields["notice"] = render("notice", conflict=feedback["conflict"], current_version=version,
                                   message=escape(labels[feedback["notice"]]), retained=retained)
-    return render("proposal_page", **fields)
+    return render("proposal_page", execution_items=model.get("execution_items",""), **fields)
