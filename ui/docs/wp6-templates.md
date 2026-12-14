@@ -112,7 +112,7 @@ Scalar slots are escaped once. Fragment slots carry rendered partials. Attribute
 | --- | --- | --- | --- |
 | `research_back_link` | `back_url`, `brief_id` | — | — |
 | `research_brief` | `brief_digest`, `brief_id`, `language`, `language_label`, `list_url`, `manifest_digest`, `market`, `market_label`, `observed_from`, `observed_to`, `preview_url`, `products_label`, `provenance_mode`, `question`, `register_label`, `revise_url`, `revision` | `dialect_display`, `evidence`, `execution`, `history_pager`, `intended_use_display`, `notice`, `preview`, `revisions` | — |
-| `research_brief_form` | `cancel_url`, `dialect_custom_error`, `dialect_custom_value`, `dialect_error`, `expected_revision`, `form_action`, `form_heading`, `form_mode`, `intended_use_custom_error`, `intended_use_custom_value`, `intended_use_error`, `language_error`, `list_url`, `market_error`, `observed_from_error`, `observed_from_value`, `observed_to_error`, `observed_to_value`, `products_error`, `question_error`, `question_value`, `register_error`, `sources_error`, `submit_label`, `vocabulary_revision` | `brief_id_field`, `dialect_options`, `form_errors`, `intended_use_choices`, `language_options`, `market_options`, `notice`, `product_choices`, `register_choices`, `source_choices` | `dialect_custom_invalid_attr`, `dialect_invalid_attr`, `intended_use_custom_invalid_attr`, `intended_use_invalid_attr`, `language_invalid_attr`, `market_invalid_attr`, `observed_from_invalid_attr`, `observed_to_invalid_attr`, `products_invalid_attr`, `question_invalid_attr`, `register_invalid_attr`, `sources_invalid_attr` |
+| `research_brief_form` | `cancel_url`, `dialect_custom_error`, `dialect_custom_hint`, `dialect_custom_max`, `dialect_custom_value`, `dialect_error`, `expected_revision`, `form_action`, `form_heading`, `form_mode`, `intended_use_custom_error`, `intended_use_custom_hint`, `intended_use_custom_max`, `intended_use_custom_value`, `intended_use_error`, `language_error`, `list_url`, `market_error`, `observed_from_error`, `observed_from_value`, `observed_to_error`, `observed_to_value`, `products_error`, `question_error`, `question_value`, `register_error`, `sources_error`, `submit_label`, `vocabulary_revision` | `brief_id_field`, `dialect_options`, `form_errors`, `intended_use_choices`, `language_options`, `market_options`, `notice`, `product_choices`, `register_choices`, `source_choices` | `dialect_custom_invalid_attr`, `dialect_invalid_attr`, `intended_use_custom_invalid_attr`, `intended_use_invalid_attr`, `language_invalid_attr`, `market_invalid_attr`, `observed_from_invalid_attr`, `observed_to_invalid_attr`, `products_invalid_attr`, `question_invalid_attr`, `register_invalid_attr`, `sources_invalid_attr` |
 | `research_brief_id_fixed` | `brief_id`, `next_revision` | — | — |
 | `research_brief_id_new` | `brief_id_error`, `brief_id_value` | — | `brief_id_invalid_attr` |
 | `research_brief_row` | `brief_id`, `brief_url`, `language`, `language_label`, `market`, `market_label`, `observed_to`, `question`, `register_label`, `revision` | `saved_at` | — |
@@ -168,3 +168,62 @@ node ui/tools/check_wp6_pages.cjs /tmp/wp6-pages /tmp/wp6-shots path/to/axe.min.
   - at 1280 and 390 px: `lang`/`dir`, one `h1`, no horizontal overflow, the synthetic banner, and no unresolved `$` slots;
   - axe WCAG 2.x A/AA;
   - keyboard: each error-summary link moves focus to its field, the notice is focused on load, the cited passage is focused when opened from a brief, the form's tab order is complete, and the disabled Increment 2 control is announced with its reason.
+
+## 8. WP6-D05 vocabulary binding (for agreement)
+
+Ahmed approved D05 ([decision record](https://github.com/ahmed-sorour/happiness-marketing/pull/18#issuecomment-7695882722)). Codex owns the schema, validation, API and canonical contract (#22). The UI owns the controls, localization, custom-input experience and accessibility.
+
+**What the UI reads.** It reads `catalog.vocabulary` (`revision`, `custom_limits`, `options[field][]` with `key`, `labels.en|ar` and `primary_languages`) and nothing else.
+- **Order:** the options render in array order, so the catalog order is the display order (`none` first, `other` last).
+- **Extensible:** a key added by a later vocabulary revision renders without a template change. `check_wp6_templates.py` adds `maghrebi` and new limits to prove it.
+
+**Controls:**
+
+| Field | Control | Custom input |
+| --- | --- | --- |
+| `intended_use` | A radio group in a `fieldset` with a legend. Each choice's label comes from the catalog. | `intended_use_custom`, always present and labelled. `maxlength` and the hint come from `custom_limits.intended_use`. It is submitted only for `other`. |
+| `dialect` | A `select` with a "Choose a dialect" prompt. An option with `primary_languages` states it in the page language, e.g. "Gulf Arabic — needs an Arabic language". | `dialect_custom`, bound the same way from `custom_limits.dialect` |
+
+The page needs no script: the custom input is always visible, and its hint says when it applies.
+
+**Market, language, dialect and register stay four separate controls.** The UI never derives one from another. The dialect hint says that a market never implies a dialect.
+
+**Validation.** The server decides; the UI shows its `{error, field}` at that control:
+- `invalid_dialect`: a named variety used with a language that isn't Arabic;
+- `invalid_intended_use`;
+- `invalid_dialect_custom` and `invalid_intended_use_custom`: the message states the catalog's limit;
+- `invalid_vocabulary_revision`: the "this form is out of date" notice.
+
+**Compatibility and migration, as the UI applies them:**
+- **Structured revisions** (with `vocabulary_revision`) show the localized label, plus `: custom text` for `other`.
+- **Legacy revisions** show their free text as historical text, marked "free text saved before the structured vocabulary". They are never relabelled.
+- **Revising a legacy brief** prefills the form the way #22 migrates on append. A case-insensitive key match selects that key; anything else selects `other` with the text kept as custom text. The person sees exactly what will be saved.
+- **Labels stay outside digests:** a label change never alters a stored revision.
+
+**Labels.** I accept #22's keys and its English and Arabic labels as they stand, with one suggestion: Arabic `intended_use.other` would read "استخدام مقصود آخر", matching the field label "الاستخدام المقصود". The current "غرض آخر" is acceptable if Codex prefers it.
+
+## 9. WP6-D06 hosted CI for the live scope (handoff to Codex)
+
+Codex owns `.github/workflows/test.yml`. #21's `wp6-live` job drives #19's interim JSON-textarea form (`textarea[name="document"]`). Once the §6 slots are wired, that form no longer exists. These commands carry the live-template checks into mandatory CI with the pinned dependencies (`.github/wp3-browser/package-lock.json`: Playwright 1.58.2, axe-core 4.10.3). They run on the merged tree, so the checkout is `.`:
+
+```bash
+python ui/tools/check_wp6_templates.py
+```
+```bash
+python ui/tools/check_wp6_http.py . "$RUNNER_TEMP/wp6"
+```
+```bash
+NODE_PATH=.github/wp3-browser/node_modules node ui/tools/check_wp6_pages.cjs "$RUNNER_TEMP/wp6" "$RUNNER_TEMP/wp6-shots" .github/wp3-browser/node_modules/axe-core/axe.min.js
+```
+
+`check_wp6_pages.cjs` refuses to run without axe. #21's own end-to-end walk stays useful once it drives the §6 controls (`#question`, `#dialect`, `#intended_use-*`, `#form-errors a`) instead of the document textarea.
+
+## 10. PR18 review findings carried into the live implementation
+
+| Finding | Resolution here |
+| --- | --- |
+| PR18-01 · caller-remembered escaping in the prototype's `t()` | Live templates are flat `string.Template` files. `research_view.render()` escapes every scalar once; only listed fragments and closed-set `*_attr` slots pass through. `check_wp6_templates.py` renders hostile text through every scalar in both languages, and asserts it is escaped exactly once and never becomes markup. |
+| PR18-02 · errors re-asserted after interactive flows; axe mandatory | `check_wp6_pages.cjs` requires the axe bundle argument. It collects console and page errors across the whole viewport pass, including the keyboard flows, and asserts none at the end of each pass. It was also run with the pinned axe-core 4.10.3. |
+| PR18-03 · prototype fixture tokens | The live templates take tokens only from the server's JSON (`synthetic_fixture`; the `positioning`, `offer`, `audience` and `market` categories). `check_wp6_templates.py` fails if `synthetic-fixture` or `competitor_price` appears, and checks that labels cover every server category. |
+
+Draft #18 stays as it is at `6258873`, under D06.

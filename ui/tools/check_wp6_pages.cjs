@@ -1,6 +1,8 @@
 /* Browser checks for WP6 research pages rendered by check_wp6_http.py from live #17 responses.
  *
- *   node ui/tools/check_wp6_pages.cjs PAGES_DIR SHOTS_DIR [axe.min.js]
+ *   node ui/tools/check_wp6_pages.cjs PAGES_DIR SHOTS_DIR AXE_MIN_JS
+ *
+ * AXE_MIN_JS is required (PR18-02); in CI use the pinned axe-core from .github/wp3-browser/package-lock.json.
  *
  * PAGES_DIR holds {ar,en}/*.html (full pages: page.html shell + research_* templates), from check_wp6_http.py.
  *   1. Every page × language at 1280 and 390 px: no console errors, lang/dir, one h1, synthetic banner,
@@ -15,9 +17,9 @@ const path = require("path");
 const { chromium } = require("playwright");
 
 const [dir, shots, axePath] = process.argv.slice(2);
-if (!dir || !shots) { console.error("usage: node ui/tools/check_wp6_pages.cjs PAGES_DIR SHOTS_DIR [axe.min.js]"); process.exit(2); }
+if (!dir || !shots || !axePath) { console.error("usage: node ui/tools/check_wp6_pages.cjs PAGES_DIR SHOTS_DIR AXE_MIN_JS"); process.exit(2); }
 fs.mkdirSync(shots, { recursive: true });
-const AXE = axePath ? fs.readFileSync(axePath, "utf8") : null;
+const AXE = fs.readFileSync(axePath, "utf8");
 let pass = 0; const fails = [];
 function check(ok, msg) { if (ok) pass++; else { fails.push(msg); console.log("FAIL " + msg); } }
 const WIDTHS = { desktop: { width: 1280, height: 900 }, mobile: { width: 390, height: 844 } };
@@ -31,8 +33,9 @@ const REFUSED = { "brief-new-errors": "dialect", "brief-new-custom": "intended_u
   for (const [wname, vp] of Object.entries(WIDTHS)) {
     const page = await browser.newPage({ viewport: vp });
     let errors = [];
-    page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
-    page.on("pageerror", e => errors.push(e.message));
+    const passErrors = [];  // PR18-02: every error in this viewport pass, including the keyboard flows below
+    page.on("console", m => { if (m.type() === "error") { errors.push(m.text()); passErrors.push(m.text()); } });
+    page.on("pageerror", e => { errors.push(e.message); passErrors.push(e.message); });
     const open = async (lang, name) => { errors = []; await page.goto("file://" + path.resolve(dir, lang, name + ".html")); await page.waitForTimeout(50); };
     for (const lang of ["ar", "en"]) {
       const names = fs.readdirSync(path.join(dir, lang)).filter(f => f.endsWith(".html")).map(f => f.slice(0, -5)).sort();
@@ -53,7 +56,7 @@ const REFUSED = { "brief-new-errors": "dialect", "brief-new-custom": "intended_u
         check(info.overflow <= 1, `${tag}: no horizontal overflow (${info.overflow}px)`);
         check(info.slots.length === 0, `${tag}: no unresolved slots (${info.slots})`);
         check(info.describedby.length === 0, `${tag}: aria-describedby targets exist (${info.describedby})`);
-        if (AXE) {
+        {
           await page.addScriptTag({ content: AXE });
           const v = await page.evaluate(async () => (await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] } })).violations.map(x => x.id + " (" + x.nodes.length + "): " + x.nodes.slice(0, 2).map(n => n.target.join(" ")).join(" | ")));
           check(v.length === 0, `${tag}: axe WCAG A/AA (${v.join("; ")})`);
@@ -119,6 +122,7 @@ const REFUSED = { "brief-new-errors": "dialect", "brief-new-custom": "intended_u
       await open(lang, "briefs-empty");
       check(!!(await page.$('.state[data-state="empty"] a.btn')), `${wname} ${lang} empty list: call to create a brief`);
     }
+    check(passErrors.length === 0, `${wname}: no console or page errors across the whole pass, keyboard flows included (${passErrors.join(" | ")})`);
     await page.close();
   }
   await browser.close();

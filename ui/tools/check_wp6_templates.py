@@ -168,6 +168,18 @@ for lang, cat in cats.items():
     check("<script>" not in joined and "&lt;script&gt;alert(1)&lt;/script&gt;" in joined, f"{lang}: hostile text escaped, never markup")
     check("&amp;lt;" not in joined, f"{lang}: no double escaping")
     check(all(b.count("data-focus") <= 2 for b in bodies), f"{lang}: focus targets bounded per view")
+    # D05 migration: a legacy revision prefills the revise form the way the server migrates it on append.
+    _, lb = rv.form_view(cat, "royal-fit-hub", CATALOG, values=dict(LEGACY, dialect="GULF", intended_use="اكتشاف قبل المقترح"), current_revision=1, brief_id="rb-1")
+    check('<option value="gulf" selected>' in lb and 'id="intended_use-other" value="other" checked' in lb and 'value="اكتشاف قبل المقترح"' in lb,
+          f"{lang}: legacy free text prefills as its migrated key, or as other with the text kept")
+    # D05 extensibility: a key added by a later vocabulary revision renders with no template change; limits come
+    # from the catalog; primary_languages restrictions are stated on the option.
+    ext = copy.deepcopy(CATALOG)
+    ext["vocabulary"]["custom_limits"] = {"dialect": 32, "intended_use": 120}
+    ext["vocabulary"]["options"]["dialect"].insert(2, option("maghrebi", "Maghrebi Arabic", "اللهجة المغاربية", ["ar"]))
+    _, xb = rv.form_view(cat, "royal-fit-hub", ext, values=dict(BRIEF, dialect="maghrebi"), errors={"dialect_custom": "invalid_dialect_custom"})
+    check('<option value="maghrebi" selected>' in xb and 'maxlength="32"' in xb and 'maxlength="120"' in xb and "1–32" in xb
+          and cat["research.language_primary.ar"] in xb, f"{lang}: new vocabulary keys, limits and language restrictions bind without template changes")
     fixed = [rv.fixed_point(v) for v in ({"coefficient": 4000, "exponent": -2}, {"coefficient": 5, "exponent": -3}, {"coefficient": -125, "exponent": -1}, {"coefficient": 7, "exponent": 2})]
     check(fixed == ["40.00", "0.005", "-12.5", "700"], f"fixed-point rendering without floats ({fixed})")
     st = [rv.freshness(CATALOG["sources"][0], CATALOG["sources"]), rv.freshness(CATALOG["sources"][1], CATALOG["sources"]),
@@ -175,5 +187,11 @@ for lang, cat in cats.items():
           rv.freshness(CATALOG["sources"][1], CATALOG["sources"], "2026-12-08")]
     check(st == ["superseded", "unevaluated", "fresh", "expiring", "stale"], f"freshness states incl. exclusive expiry ({st})")
 
+# PR18-03: live templates use #17's schema tokens (underscore provenance, server categories), never prototype ones.
+live = "".join(Path(f).read_text(encoding="utf-8") for f in templates.values()) + (HERE / "research_view.py").read_text(encoding="utf-8")
+check("synthetic-fixture" not in live and "competitor_price" not in live, "PR18-03: no prototype fixture tokens in live templates or renderer")
+check(all(f"research.category.{c}" in cats["en"] for c in ("positioning", "offer", "audience", "market")), "PR18-03: labels cover the server's source categories")
+# PR18-01: no label or value is interpolated into markup by string formatting; scalars are escaped once in render().
+check("format(" not in "".join(Path(f).read_text(encoding="utf-8") for f in templates.values()), "PR18-01: templates hold no formatting calls")
 print(f"{passed} passed, {len(failed)} failed")
 sys.exit(1 if failed else 0)

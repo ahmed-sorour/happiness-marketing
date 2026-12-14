@@ -144,6 +144,20 @@ def options(catalog, field):
     return (catalog.get("vocabulary") or {}).get("options", {}).get(field, [])
 
 
+def limits(catalog):
+    """Custom-text bounds per field, from the catalog vocabulary (D05 custom_limits)."""
+    return (catalog.get("vocabulary") or {}).get("custom_limits", {})
+
+
+def option_text(cat, o):
+    """An option label; options restricted to primary languages say so (D05 primary_languages)."""
+    label = o["labels"][lang_of(cat)]
+    if not o.get("primary_languages"):
+        return label
+    names = " / ".join(known(cat, "language_primary", x) or x for x in o["primary_languages"])
+    return text(cat, "vocab.requires", label=label, languages=names)
+
+
 def option_label(cat, catalog, field, key):
     return next((o["labels"][lang_of(cat)] for o in options(catalog, field) if o["key"] == key), key)
 
@@ -209,10 +223,22 @@ def form_view(cat, brand, catalog, values=None, errors=None, current_revision=0,
     """values: submitted or current field values; errors: {field: code}. brief_id given → revision mode."""
     u, v, errors = urls(brand), dict(values or {}), dict(errors or {})
     revise = brief_id is not None
+    if "vocabulary_revision" not in v:
+        # A legacy revision (free text) prefills as the server will migrate it on the next append (D05): a
+        # case-insensitive match becomes that key; anything else becomes "other" with the text kept as custom text.
+        for f in VOCABULARY:
+            keys = {o["key"] for o in options(catalog, f)} - {"other"}
+            raw = v.get(f)
+            if isinstance(raw, str) and raw and raw not in keys:
+                if raw.casefold() in keys:
+                    v[f] = raw.casefold()
+                else:
+                    v[f], v[f + "_custom"] = "other", raw
     slots = {}
     for f in FORM_FIELDS:
         code = errors.get(f)
         msg = (cat.get(f"research.error.{f}.{code}") or cat.get(f"research.error.{code}") or text(cat, "error.required")) if code else ""
+        msg = msg.replace("{max}", str(limits(catalog).get(f.removesuffix("_custom"), "")))
         slots[f + "_error"], slots[f + "_invalid_attr"] = msg, ATTRS["invalid_attr"][bool(code)]
     chosen_products = set(v.get("products", []))
     product_choices = "".join(render(cat, "research_choice", input_type="checkbox", name="products", choice_id=f"product-{p}", value=p,
@@ -220,10 +246,10 @@ def form_view(cat, brand, catalog, values=None, errors=None, current_revision=0,
                               for p in ("brand", "competitors", "audience", "market"))
     intended_use_choices = "".join(render(cat, "research_choice", input_type="radio", name="intended_use", choice_id=f"intended_use-{o['key']}",
                                           value=o["key"], checked_attr=ATTRS["checked_attr"][v.get("intended_use") == o["key"]],
-                                          label=o["labels"][lang_of(cat)]) for o in options(catalog, "intended_use"))
+                                          label=option_text(cat, o)) for o in options(catalog, "intended_use"))
     dialect_options = render(cat, "research_option", value="", selected_attr=ATTRS["selected_attr"][not v.get("dialect")], label=text(cat, "dialect.choose"))
     dialect_options += "".join(render(cat, "research_option", value=o["key"], selected_attr=ATTRS["selected_attr"][v.get("dialect") == o["key"]],
-                                      label=o["labels"][lang_of(cat)]) for o in options(catalog, "dialect"))
+                                      label=option_text(cat, o)) for o in options(catalog, "dialect"))
     register_choices = "".join(render(cat, "research_choice", input_type="radio", name="register", choice_id=f"register-{r}", value=r,
                                       checked_attr=ATTRS["checked_attr"][v.get("register") == r], label=known(cat, "register", r))
                                for r in REGISTERS)
@@ -259,7 +285,10 @@ def form_view(cat, brand, catalog, values=None, errors=None, current_revision=0,
                   expected_revision=current_revision, brief_id_field=id_field,
                   vocabulary_revision=(catalog.get("vocabulary") or {}).get("revision", ""),
                   question_value=v.get("question", ""), intended_use_custom_value=v.get("intended_use_custom", ""),
-                  dialect_custom_value=v.get("dialect_custom", ""), intended_use_choices=intended_use_choices, dialect_options=dialect_options,
+                  dialect_custom_value=v.get("dialect_custom", ""),
+                  **{f"{f}_custom_max": limits(catalog).get(f, "") for f in VOCABULARY},
+                  **{f"{f}_custom_hint": text(cat, f"field.{f}_custom_hint", max=limits(catalog).get(f, "")) for f in VOCABULARY},
+                  intended_use_choices=intended_use_choices, dialect_options=dialect_options,
                   observed_from_value=v.get("observed_from", ""), observed_to_value=v.get("observed_to", ""),
                   product_choices=product_choices, market_options=market_options, language_options=language_options,
                   register_choices=register_choices, source_choices=source_choices,
