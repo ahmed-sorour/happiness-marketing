@@ -35,6 +35,9 @@ def initialize(db, tenant, brands):
             manifest TEXT, source_id TEXT, revision INTEGER NOT NULL,
             FOREIGN KEY(tenant,brand,manifest) REFERENCES corpus_manifest DEFERRABLE INITIALLY DEFERRED,
             FOREIGN KEY(tenant,brand,source_id,revision) REFERENCES source_revision"""),
+        "research_save_time": ("brief_id,revision", """
+            brief_id TEXT, revision INTEGER, saved_at TEXT NOT NULL,
+            FOREIGN KEY(tenant,brand,brief_id,revision) REFERENCES research_brief_revision"""),
         "research_brief_revision": ("brief_id,revision", """
             brief_id TEXT, revision INTEGER CHECK(revision>0), manifest TEXT NOT NULL,
             payload TEXT NOT NULL, digest TEXT NOT NULL,
@@ -52,6 +55,9 @@ def initialize(db, tenant, brands):
     db.execute("""CREATE TRIGGER IF NOT EXISTS sealed_research_manifest BEFORE INSERT ON research_manifest_entry
         WHEN EXISTS(SELECT 1 FROM corpus_manifest WHERE tenant=NEW.tenant AND brand=NEW.brand AND digest=NEW.manifest)
         BEGIN SELECT RAISE(ABORT,'Manifest already sealed'); END""")
+    db.execute("""CREATE TRIGGER IF NOT EXISTS research_save_timestamp AFTER INSERT ON research_brief_revision
+        BEGIN INSERT INTO research_save_time VALUES(NEW.tenant,NEW.brand,NEW.brief_id,NEW.revision,
+            strftime('%Y-%m-%dT%H:%M:%fZ','now')); END""")
     for brand, _ in brands:
         db.execute("INSERT OR IGNORE INTO research_scope VALUES(?,?)", (tenant, brand))
         for category, days in POLICIES.items():
