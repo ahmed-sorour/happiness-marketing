@@ -187,3 +187,16 @@ class DiscoveryTest(unittest.TestCase):
             self.assertNotIn(b"<tag>",body)
         self.assertEqual(request(base+"/briefs/absent",accept="text/html"),missing)
         self.assertEqual(json.loads(request(base+"/catalog")[1])["evaluated_at"],"2026-12-05")
+
+        with store.database(self.path) as db:
+            db.execute("""CREATE TRIGGER simulated_storage_failure BEFORE INSERT ON research_brief_revision
+                          BEGIN SELECT RAISE(ABORT, 'synthetic failure'); END""")
+        submitted=dict(expected_revision="2",document=json.dumps(dict(document(),question="<retained>")))
+        status,body=request(url,submitted,"text/html")
+        self.assertEqual(status,503)
+        self.assertIn(b'&lt;retained&gt;',body)
+        self.assertNotIn(b'<retained>',body)
+        self.assertIn(b'name="expected_revision" value="2"',body)
+        status,body=request(url,submitted)
+        self.assertEqual((status,json.loads(body)),(503,dict(error="storage_unavailable",field=None)))
+        self.assertEqual(len(json.loads(request(url)[1])["items"]),2)

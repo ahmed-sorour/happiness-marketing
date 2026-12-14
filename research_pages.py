@@ -1,6 +1,7 @@
 """Named representations for local research routes. Dynamic template scalars are escaped once."""
 import json
 import re
+import sqlite3
 from html import escape
 
 import research
@@ -82,6 +83,9 @@ def handle(handler,db,route,brands):
         else:
             return handler.error_page(404)
         db.commit()
+    except sqlite3.DatabaseError:
+        db.rollback()
+        return fail(handler,503,"storage_unavailable",fields)
     except Refusal as exc:
         db.rollback()
         return fail(handler,exc.status,exc.reason,fields)
