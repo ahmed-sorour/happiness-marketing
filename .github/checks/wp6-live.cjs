@@ -59,6 +59,10 @@ async function exercise(browser, origin, lang, width) {
       return (await Promise.all([page.waitForNavigation(), form.locator('button[type="submit"]').press('Enter')]))[0];
     }
     assert.equal((await submit()).status(), 400);
+    assert.equal(await page.locator('#form-errors').evaluate(el=>el===window.document.activeElement),true);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('#observed_to').evaluate(el=>el===window.document.activeElement),true);
     await inspect('structured refusal');
     assert.equal(await form.locator('[name="question"]').inputValue(), question);
     assert.equal(await form.locator('[name="observed_to"]').getAttribute('aria-invalid'),'true');

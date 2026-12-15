@@ -184,8 +184,15 @@ class ResearchExecutionTest(unittest.TestCase):
         import re
         code,_,page=request(version+"execution-plan",accept="text/html")
         self.assertEqual(code,200)
+        self.assertIn('<form method="get"',page)
+        self.assertIn('type="hidden" name="budget" value="10000"',page)
+        code,_,page=request(version+"execution-plan?budget=1700",accept="text/html")
+        self.assertEqual(code,200)
+        sealed=re.search(r'name="digest" value="([0-9a-f]{64})"',page)[1]
+        self.assertNotEqual(sealed,plan["digest"])
+        self.assertIn('type="hidden" name="budget" value="1700"',page)
         key=re.search(r'name="key" value="([0-9a-f]{32})"',page)[1]
-        fields=dict(budget=10000,digest=plan["digest"],key=key)
+        fields=dict(budget=1700,digest=sealed,key=key)
         self.assertEqual(request(version+"grants",fields),(400,dict(error="confirmation_required",field="confirm")))
         code,_,retry=request(version+"grants",fields,"text/html")
         self.assertEqual(code,400)

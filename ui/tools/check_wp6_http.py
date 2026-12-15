@@ -174,8 +174,8 @@ def run(lang, out):
         check(a[0] == b[0] == c[0] == 404 and a[2] == b[2] == c[2], f"{lang}: unknown and cross-brand reads give an identical 404")
         # How does the candidate answer a browser today?
         html_list = srv.request("GET", f"{base}/briefs", accept="text/html")
-        served = "this branch's research_briefs slots" if 'data-view="briefs"' in html_list[2] else "its interim slot set"
-        print(f"info {lang}: Accept: text/html on the brief list → {html_list[0]}, rendered with {served}")
+        check(html_list[0] == 200 and 'data-view="briefs"' in html_list[2],
+              f"{lang}: real HTTP serves the integrated brief list")
         sources = {(s["source_id"], s["revision"]): s for s in catalog["sources"]}
         for key in sources:
             got = srv.json(sources[key]["citation_url"])

@@ -56,3 +56,10 @@ class ResearchBrowserTest(unittest.TestCase):
         self.assertIn('href="#question"',body)
         self.assertEqual(self.req(self.base+"/fixture/revisions/9"),self.req(self.base+"/absent"))
         self.assertIn("Page not found",self.req(self.base+"/absent")[2])
+
+    def test_reserved_new_slug_retains_distinct_navigation(self):
+        status,url,_=self.req(self.base,dict(self.fields,brief_id="new"))
+        self.assertEqual((status,url),(303,self.base+"/new/revisions/1"))
+        self.assertIn('href="'+self.base+'/new/latest"',self.req(self.base)[2])
+        self.assertIn('data-view="brief"',self.req(self.base+"/new/latest")[2])
+        self.assertIn('name="brief_id"',self.req(self.base+"/new")[2])

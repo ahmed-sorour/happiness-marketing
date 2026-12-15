@@ -9,7 +9,7 @@ from director import Refusal, require
 from ui.tools import research_view as view
 
 N = r"[1-9][0-9]{0,17}"
-ROUTE = re.compile(rf"/brands/([a-z-]+)/research/(briefs(?:/({research.SLUG})(?:/(revise|revisions/({N})(?:/preview)?))?)?|sources/({research.SLUG})/revisions/({N})|catalog)")
+ROUTE = re.compile(rf"/brands/([a-z-]+)/research/(briefs(?:/({research.SLUG})(?:/(revise|latest|revisions/({N})(?:/preview)?))?)?|sources/({research.SLUG})/revisions/({N})|catalog)")
 
 
 def submit(handler, db, brand, brief, catalog, brands):
@@ -69,7 +69,7 @@ def submit(handler, db, brand, brief, catalog, brands):
             kind="unavailable"
         url=view.urls(brand)["brief"](target or "unknown")
         current = None
-        if kind=="conflict":
+        if kind=="conflict" and target:
             current=db.execute("SELECT max(revision) FROM research_brief_revision WHERE tenant=? AND brand=? AND brief_id=?",
                                (tenant,brand,target)).fetchone()[0]
         note=view.notice(cat,kind,current_url=url,revision=current or expected) if kind else None
@@ -125,7 +125,7 @@ def handle(handler,db,route,brands):
                 for s in preview["plan"]["sources"]:
                     s["citation_url"]+=f"?from={brief}@{preview['plan']['brief']['revision']}"
                 revision=preview["plan"]["brief"]["revision"]
-                root=view.urls(brand)["brief"](brief)
+                root=f"/brands/{brand}/research/briefs/{brief}"
                 plan_label,history_label=(("Review execution plan","Research grant history") if handler.server.lang=="en"
                                            else ("مراجعة خطة التنفيذ","سجل تفويضات البحث"))
                 links=(f'<p><a href="{escape(root)}/revisions/{revision}/execution-plan">{plan_label}</a> · '

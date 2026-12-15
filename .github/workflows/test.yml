@@ -147,3 +147,4 @@ jobs:
             curl --fail --silent --retry 10 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$port/" >/dev/null
           done
           node .github/checks/wp6-live.cjs
+          node ui/tools/check_wp6_pages.cjs "$RUNNER_TEMP/wp6-captured" "$RUNNER_TEMP/wp6-shots" .github/wp3-browser/node_modules/axe-core/axe.min.js

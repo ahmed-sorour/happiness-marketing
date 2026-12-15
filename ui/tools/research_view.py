@@ -80,7 +80,13 @@ def render(cat, name, /, **slots):
     trusted = FRAGMENTS.get(name, set())
     fields = label_slots(cat)
     for k, v in slots.items():
-        fields[k] = v if (k in trusted or k.endswith("_attr")) else escape(str(v))
+        if k.endswith("_attr"):
+            attr = "invalid_attr" if k.endswith("_invalid_attr") else k
+            if v not in ATTRS.get(attr, ()):
+                raise ValueError(f"Invalid template attribute {k}")
+            fields[k] = v
+        else:
+            fields[k] = v if k in trusted else escape(str(v))
     return Template((UI / f"{name}.html").read_text(encoding="utf-8")).substitute(fields)
 
 
@@ -96,7 +102,7 @@ def page(lang, title, body, nav=""):
 def urls(brand):
     base = f"/brands/{brand}/research"
     return {"list": f"{base}/briefs", "new": f"{base}/briefs/new",
-            "brief": lambda b: f"{base}/briefs/{b}", "revision": lambda b, r: f"{base}/briefs/{b}/revisions/{r}",
+            "brief": lambda b: f"{base}/briefs/{b}" + ("/latest" if b=="new" else ""), "revision": lambda b, r: f"{base}/briefs/{b}/revisions/{r}",
             "revise": lambda b: f"{base}/briefs/{b}/revise", "post": lambda b: f"{base}/briefs/{b}",
             "source": lambda s, r: f"{base}/sources/{s}/revisions/{r}"}
 

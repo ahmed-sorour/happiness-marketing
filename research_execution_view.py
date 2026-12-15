@@ -37,9 +37,7 @@ def records(value, base):
 
 def form(url,title,fields,confirm=''):
     hidden={**fields,'key':fields.get('key') or secrets.token_hex(16)}
-    controls=''.join(f'<input type="hidden" name="{text(k)}" value="{text(v)}">' for k,v in hidden.items() if k not in ('confirm','budget'))
-    if 'budget' in fields:
-        controls+=f'<label>{text("Budget" if title=="Authorize research" else "الميزانية")} <input type="number" min="1" max="10000" name="budget" value="{text(fields["budget"])}"></label>'
+    controls=''.join(f'<input type="hidden" name="{text(k)}" value="{text(v)}">' for k,v in hidden.items() if k != 'confirm')
     if confirm:
         controls+=f'<label><input type="checkbox" name="confirm" value="authorize" required>{text(confirm)}</label>'
     return f'<form method="post" action="{text(url)}">{controls}<button>{text(title)}</button></form>'
@@ -64,8 +62,10 @@ def page(handler, route, brands, result, fields=None, status=200):
                   'invalid_budget':tr('Enter a budget from 1 to 10000.','أدخل ميزانية من 1 إلى 10000.')}
         body='<p role="alert">'+text(messages.get(result['error'],tr('Request could not be completed.','تعذر إتمام الطلب.')))+'</p>'
         if operation=='grants':
-            controls+=link(path.rsplit('/',1)[0]+'/execution-plan',tr('Reload plan','تحديث الخطة'))
-        if fields and (status==503 or result['error'] in ('confirmation_required','invalid_budget')):
+            budget=(fields or {}).get('budget','')
+            query='?budget='+budget if budget.isascii() and budget.isdigit() and len(budget)<=5 else ''
+            controls+=link(path.rsplit('/',1)[0]+'/execution-plan'+query,tr('Reload plan','تحديث الخطة'))
+        if fields and (status==503 or result['error'] in ('confirmation_required',)):
             controls+=form(path,authorize if operation else tr('Retry','إعادة المحاولة'),fields,confirm if operation else '')
     else:
         body=records(result,base)
@@ -73,7 +73,11 @@ def page(handler, route, brands, result, fields=None, status=200):
             view='research_execution_plan'
             title=tr('Research execution plan','خطة تنفيذ البحث')
             body='<p>'+tr('Research authorization uses the execution-plan digest. Discovery preview has its own digest.','يستخدم التفويض بصمة خطة التنفيذ. لمعاينة الاكتشاف بصمة مستقلة.')+'</p>'+body
-            controls=form(path.rsplit('/',1)[0]+'/grants',authorize,dict(digest=result['digest'],budget=result['plan']['limits']['max_tokens']),confirm)
+            budget=result['plan']['limits']['max_tokens']
+            controls=(f'<form method="get" action="{text(path)}"><label>'+tr('Preview token budget','ميزانية الرموز للمعاينة')+
+                      f' <input type="number" min="1" max="10000" required name="budget" value="{budget}"></label>'
+                      +'<button>'+tr('Update preview','تحديث المعاينة')+'</button></form>')
+            controls+=form(path.rsplit('/',1)[0]+'/grants',authorize,dict(digest=result['digest'],budget=result['plan']['limits']['max_tokens']),confirm)
             controls+=link(f'{base}/briefs/{brief}/grants',tr('Grant history','سجل التفويضات'))
         elif brief:
             view='research_grant_history'
