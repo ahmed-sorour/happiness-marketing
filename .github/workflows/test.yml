@@ -114,3 +114,32 @@ jobs:
             }
           })().catch(error => { console.error(error); process.exitCode = 1; });
           JS
+
+  wp6-live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.22.0'
+      - run: npm ci --prefix .github/wp3-browser --ignore-scripts --no-audit --no-fund
+      - run: .github/wp3-browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Exercise scoped research pages in Arabic and English with Chromium and axe
+        env:
+          NODE_PATH: ${{ github.workspace }}/.github/wp3-browser/node_modules
+        run: |
+          python server.py --lang ar --db "$RUNNER_TEMP/wp6-ar.db" --port 8781 >"$RUNNER_TEMP/wp6-ar.log" 2>&1 &
+          ar_pid=$!
+          python server.py --lang en --db "$RUNNER_TEMP/wp6-en.db" --port 8782 >"$RUNNER_TEMP/wp6-en.log" 2>&1 &
+          en_pid=$!
+          trap 'kill "$ar_pid" "$en_pid" 2>/dev/null || true' EXIT
+          for port in 8781 8782; do
+            curl --fail --silent --retry 10 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$port/" >/dev/null
+          done
+          node .github/checks/wp6-live.cjs

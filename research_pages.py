@@ -14,7 +14,7 @@ FORM = ('<p role="alert">$error_text</p><form action="$action_url" method="post"
         '<label>$revision_label<input name="expected_revision" value="$expected_revision"></label>'
         '<label>$document_label<textarea name="document" aria-describedby="field">$document_value</textarea></label>'
         '<span id="field">$field</span><button>$save_label</button></form>')
-DEFAULTS={**{"research_"+k:"<pre>$content</pre>" for k in ("source","preview","catalog","saved")},
+DEFAULTS={**{"research_"+k:'<pre class="raw">$content</pre>' for k in ("source","preview","catalog","saved")},
           **{"research_"+k:"<ul>$items</ul>$pagination" for k in ("briefs","revisions")},"research_form":FORM}
 FIELDS={"invalid_market":"market","invalid_language":"language","invalid_register":"register","invalid_dialect":"dialect",
         "future_observation":"observed_to","invalid_interval":"observed_from","invalid_products":"products",
