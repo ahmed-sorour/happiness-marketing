@@ -130,6 +130,10 @@ jobs:
           node-version: '22.22.0'
       - run: npm ci --prefix .github/wp3-browser --ignore-scripts --no-audit --no-fund
       - run: .github/wp3-browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Validate research template contracts and bilingual HTTP bindings
+        run: |
+          python ui/tools/check_wp6_templates.py
+          python ui/tools/check_wp6_http.py . "$RUNNER_TEMP/wp6-captured"
       - name: Exercise scoped research pages in Arabic and English with Chromium and axe
         env:
           NODE_PATH: ${{ github.workspace }}/.github/wp3-browser/node_modules

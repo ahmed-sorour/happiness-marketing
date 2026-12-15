@@ -11,6 +11,7 @@ import research_execution_web
 import director_web
 from director_worker import Worker
 from page_locale import SHELL
+import research_browser
 import research_pages
 import lifecycle
 import proposal_view
@@ -101,7 +102,12 @@ class Handler(BaseHTTPRequestHandler):
     def error_page(self, status):
         heading = {400: "طلب غير صالح", 403: "طلب غير مسموح", 404: "الصفحة غير موجودة",
                    409: "تعارض في الإصدار", 503: "المساحة غير متاحة"}[status]
-        body = render("error", status_code=status, heading=heading, message="يمكنك العودة إلى الصفحة الرئيسية.")
+        message = "يمكنك العودة إلى الصفحة الرئيسية."
+        if self.server.lang=="en":
+            heading = {400:"Invalid request",403:"Request denied",404:"Page not found",
+                       409:"Revision conflict",503:"Workspace unavailable"}[status]
+            message = "You can return to the home page."
+        body = render("error",status_code=status,heading=heading,message=message)
         self.page(heading, body, status)
 
     def allowed(self):
@@ -116,7 +122,7 @@ class Handler(BaseHTTPRequestHandler):
             and self.headers.get_content_type() == "application/x-www-form-urlencoded"
         )
 
-    def read_form(self, names=("title", "brief"), *, allow_empty=False):
+    def read_form(self, names=("title", "brief"), *, allow_empty=False, repeated=()):
         sizes = self.headers.get_all("Content-Length", [])
         if "Transfer-Encoding" in self.headers or len(sizes) != 1 or not re.fullmatch("[0-9]+", sizes[0]):
             raise ValueError
@@ -127,10 +133,10 @@ class Handler(BaseHTTPRequestHandler):
         if len(raw) != size or re.search(rb"%(?![0-9a-fA-F]{2})", raw):
             raise ValueError
         fields = parse_qs(raw.decode(), keep_blank_values=True, strict_parsing=True,
-                          max_num_fields=len(names), errors="strict")
-        if fields.keys() - set(names) or any(len(v) != 1 for v in fields.values()):
+                          max_num_fields=len(names)+(68 if repeated else 0), errors="strict")
+        if fields.keys() - set(names) or any(len(v) != 1 for k,v in fields.items() if k not in repeated):
             raise ValueError
-        return {key: values[0] for key, values in fields.items()}
+        return {key: values if key in repeated else values[0] for key, values in fields.items()}
 
     def brand_nav(self, brand, brands):
         return "".join(render("brand_nav_item", brand_id=escape(key), name=escape(name),
@@ -151,6 +157,8 @@ class Handler(BaseHTTPRequestHandler):
                       title_invalid=str("title" in errors).lower(),
                       brief_invalid=str("brief" in errors).lower(),
                       form_errors=render("form_errors", **messages) if errors else "", **messages)
+        label = "Research briefs" if self.server.lang=="en" else "موجزات البحث"
+        body += f'<p><a href="/brands/{escape(brand)}/research/briefs">{label}</a></p>'
         self.page(brands[brand], body, 400 if errors else 200, self.brand_nav(brand, brands))
 
     def wants_json(self):
@@ -248,13 +256,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def dispatch_localized(self):
         if not self.allowed():
-            if research_pages.ROUTE.fullmatch(self.path.partition("?")[0]):
+            if research_browser.ROUTE.fullmatch(self.path.partition("?")[0]) or research_execution_web.ROUTE.fullmatch(self.path.partition("?")[0]):
                 return research_pages.fail(self,403,"denied")
             return self.error_page(403)
         try:
             self.workspace_request()
         except store.sqlite3.DatabaseError:
-            if research_pages.ROUTE.fullmatch(self.path.partition("?")[0]):
+            if research_browser.ROUTE.fullmatch(self.path.partition("?")[0]) or research_execution_web.ROUTE.fullmatch(self.path.partition("?")[0]):
                 return research_pages.fail(self,503,"storage_unavailable")
             director_web.unavailable(self)
 
@@ -264,10 +272,13 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 store.verify_identity(db, self.server.tenant)
             except ValueError:
-                if research_pages.ROUTE.fullmatch(path):
+                if research_browser.ROUTE.fullmatch(path) or research_execution_web.ROUTE.fullmatch(path):
                     return research_pages.fail(self,503,"workspace_unavailable")
                 return director_web.unavailable(self)
             brands = dict(store.brands(db))
+            browser = research_browser.ROUTE.fullmatch(path)
+            if browser and research_pages.html(self):
+                return research_browser.handle(self,db,browser,brands)
             route = research_pages.ROUTE.fullmatch(path)
             if route:
                 return research_pages.handle(self,db,route,brands)

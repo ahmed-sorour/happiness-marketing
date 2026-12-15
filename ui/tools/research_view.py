@@ -313,7 +313,7 @@ def source_rows(cat, brand, sources, catalog_sources, evaluated_at=None):
     return "".join(out)
 
 
-def brief_view(cat, brand, preview, history, catalog, note=None):
+def brief_view(cat, brand, preview, history, catalog, note=None, execution=None):
     """preview: GET .../revisions/{n}/preview JSON (with evaluated_at); history: GET .../briefs/{id}?page=N JSON."""
     u, plan = urls(brand), preview["plan"]
     b = plan["brief"]
@@ -344,7 +344,7 @@ def brief_view(cat, brand, preview, history, catalog, note=None):
                   register_label=known(cat, "register", b["register"]) or b["register"],
                   observed_from=b["observed_from"], observed_to=b["observed_to"], brief_digest=plan["brief_digest"],
                   manifest_digest=plan["manifest_digest"], provenance_mode=plan["provenance_mode"], revisions=revisions, history_pager=history_pager,
-                  evidence=evidence, preview=preview_html, execution=render(cat, "research_execution"))
+                  evidence=evidence, preview=preview_html, execution=render(cat, "research_execution") if execution is None else execution)
     return text(cat, "title.brief", brief_id=b["brief_id"]), body
 
 
