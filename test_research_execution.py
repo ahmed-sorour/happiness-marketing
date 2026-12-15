@@ -154,14 +154,17 @@ class ResearchExecutionTest(unittest.TestCase):
         self.addCleanup(app.server_close)
         self.addCleanup(app.shutdown)
         base = "/brands/"+self.brand+"/research/"
-        def request(path,fields=None):
+        def request(path,fields=None,accept="application/json"):
             conn = http.client.HTTPConnection("127.0.0.1",app.server_port)
             try:
                 conn.request("POST" if fields else "GET",path,urlencode(fields) if fields else None,
                              {"Origin":f"http://127.0.0.1:{app.server_port}",
-                              "Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"})
+                              "Content-Type":"application/x-www-form-urlencoded","Accept":accept})
                 response = conn.getresponse()
-                return response.status,json.loads(response.read())
+                body=response.read()
+                if accept=="text/html":
+                    return response.status,response.getheader("Location"),body.decode()
+                return response.status,json.loads(body)
             finally:
                 conn.close()
         version = base+"briefs/winter/revisions/1/"
@@ -177,3 +180,21 @@ class ResearchExecutionTest(unittest.TestCase):
         url = base+f"runs/{run['run_id']}"
         self.assertEqual(request(url)[1]["run"]["status"],"succeeded")
         self.assertEqual(request(url.replace(self.brand,"sample-studio")),request(base+"runs/99"))
+
+        import re
+        code,_,page=request(version+"execution-plan",accept="text/html")
+        self.assertEqual(code,200)
+        key=re.search(r'name="key" value="([0-9a-f]{32})"',page)[1]
+        fields=dict(budget=10000,digest=plan["digest"],key=key)
+        self.assertEqual(request(version+"grants",fields),(400,dict(error="confirmation_required",field="confirm")))
+        code,_,retry=request(version+"grants",fields,"text/html")
+        self.assertEqual(code,400)
+        self.assertIn(key,retry)
+        fields["confirm"]="authorize"
+        code,location,_=request(version+"grants",fields,"text/html")
+        self.assertEqual(code,303)
+        self.assertEqual(request(version+"grants",fields,"text/html")[1],location)
+        code,_,receipt=request(location,accept="text/html")
+        self.assertEqual(code,200)
+        self.assertIn("<time datetime=",receipt)
+        self.assertIn(location+"/runs",receipt)
