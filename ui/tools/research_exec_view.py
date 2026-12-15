@@ -200,6 +200,7 @@ def grant_view(cat, brand, grant, keys=None, note=None):
     body = render(cat, "research_grant_receipt", state=state, list_url=u["list"], brief_url=u["brief"](g["brief_id"]), brief_id=g["brief_id"],
                   history_url=u["history"](g["brief_id"]), grant_id=g["grant_id"], notice=note or "", state_label=label_or_code(cat, "state", state),
                   state_note=known(cat, "state_note", state), revision_url=u["revision"](g["brief_id"], g["revision"]), revision=g["revision"],
+                  plan_url=u["plan"](g["brief_id"], g["revision"]),
                   actor=g["actor"], issued=when(cat, g["issued"]), expires=when(cat, g["expires"]), budget=f"{g['budget']:,}",
                   digest=g["digest"], manifest_digest=g["manifest_digest"], provenance_mode=g["provenance_mode"], run_link=run_link,
                   start_form=start, revoke_form=revoke)
@@ -223,7 +224,7 @@ def history_view(cat, brand, brief_id, listing, revision, before=0, note=None):
     if before or listing.get("next_before"):
         nb = listing.get("next_before")
         pager = render(cat, "research_cursor_pager", pager_label=text(cat, "grants.pager"), first_url=u["history"](brief_id),
-                       first_attr=ATTRS["prev_attr"][not before], first_label=text(cat, "grants.newest"),
+                       prev_attr=ATTRS["prev_attr"][not before], first_label=text(cat, "grants.newest"),
                        range_label=text(cat, "grants.range", count=len(items)),
                        next_url=f"{u['history'](brief_id)}?before={nb or ''}", next_attr=ATTRS["next_attr"][not nb],
                        next_label=text(cat, "grants.older"))
@@ -284,7 +285,7 @@ def run_view(cat, brand, data, grant, cancel_key=None, cursor=0, limit=RUN_LIMIT
         base = u["run"](r["id"])
         rng = text(cat, "audit.range", first=events[0]["seq"], last=events[-1]["seq"]) if events else text(cat, "audit.empty")
         audit_pager = render(cat, "research_cursor_pager", pager_label=text(cat, "audit.pager"), first_url=base + "#audit",
-                             first_attr=ATTRS["prev_attr"][not cursor], first_label=text(cat, "audit.start"), range_label=rng,
+                             prev_attr=ATTRS["prev_attr"][not cursor], first_label=text(cat, "audit.start"), range_label=rng,
                              next_url=f"{base}?cursor={data['next_cursor']}#audit", next_attr=ATTRS["next_attr"][not more],
                              next_label=text(cat, "audit.next"))
     used = data["settled_tokens"] + data["reserved_tokens"]

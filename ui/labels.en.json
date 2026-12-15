@@ -655,5 +655,6 @@
  "research.unit.tok": "tokens",
  "research.unit.min": "minutes",
  "research.cmd.errors_title": "Nothing was authorized.",
- "research.cmd.errors_body": "Correct the field below and submit again."
+ "research.cmd.errors_body": "Correct the field below and submit again.",
+ "research.grant.plan_link": "Review the execution plan"
 }

@@ -11,10 +11,10 @@ use synthetic fixtures only. No external provider, live account or spend is invo
 
 | View (template) | Route (GET, `Accept: text/html`) | Binds (JSON) | Commands on the page |
 | --- | --- | --- | --- |
-| `research_execution_plan` | `briefs/{b}/revisions/{n}/execution-plan[?budget=]` | `{plan, digest}` | Budget **GET** form (re-plans, new digest). Grant **POST** `briefs/{b}/revisions/{n}/grants`: hidden `digest`, `budget` (both from this plan), `key`; a separate `confirm=authorize` checkbox. |
-| `research_grant_receipt` | `grants/{id}` | grant receipt | Start (`grants/{id}/runs`, hidden `key`) when `active` with no run. Revoke (`grants/{id}/revoke`, hidden `key`, behind a confirm step) when `active`, or `used` with a running run. |
-| `research_run` | `runs/{id}[?cursor=&limit=]` | run inspection | Cancel (`runs/{id}/cancel`, hidden `key`, behind a confirm step) while `running`. Manual **Refresh status** link; no script, no auto-refresh. |
-| `research_grant_history` | `briefs/{b}/grants[?before=&limit=]` | `{items, next_before}` | None. "Older" uses `?before={next_before}`; "Newest" returns to the first page. |
+| **`research_execution_plan`** | `briefs/{b}/revisions/{n}/execution-plan[?budget=]` | `{plan, digest}` | Budget **GET** form (re-plans, new digest). Grant **POST** `briefs/{b}/revisions/{n}/grants`: hidden `digest`, `budget` (both from this plan), `key`; a separate `confirm=authorize` checkbox. |
+| **`research_grant_receipt`** | `grants/{id}` | grant receipt | Start (`grants/{id}/runs`, hidden `key`) when `active` with no run. Revoke (`grants/{id}/revoke`, hidden `key`, behind a confirm step) when `active`, or `used` with a running run. |
+| **`research_run`** | `runs/{id}[?cursor=&limit=]` | run inspection | Cancel (`runs/{id}/cancel`, hidden `key`, behind a confirm step) while `running`. Manual **Refresh status** link; no script, no auto-refresh. |
+| **`research_grant_history`** | `briefs/{b}/grants[?before=&limit=]` | `{items, next_before}` | None. "Older" uses `?before={next_before}`; "Newest" returns to the first page. |
 
 All routes are under `/brands/{brand}/research/`. A closed grant (`revoked`, `expired`, `brief_changed`,
 `plan_changed`) and a finished run (`succeeded`, `failed`, `cancelled`) render no command forms.
@@ -80,7 +80,7 @@ table equals the templates.
 | Template | Scalar slots | Fragment slots | Attribute slots |
 | --- | --- | --- | --- |
 | `research_execution_plan` | `actual_spend`, `adapter_revision`, `brief_digest`, `brief_id`, `brief_url`, `budget_display`, `budget_error`, `budget_hint`, `budget_value`, `digest`, `history_url`, `lease_seconds`, `list_url`, `manifest_digest`, `max_attempts`, `output_tokens`, `plan_url`, `provenance_mode`, `question`, `registry_revision`, `retry_policy`, `revision`, `tariff`, `ttl_minutes` | `evidence`, `form_errors`, `grant_form`, `nodes`, `notice` | `budget_invalid_attr` |
-| `research_grant_receipt` | `actor`, `brief_id`, `brief_url`, `budget`, `digest`, `grant_id`, `history_url`, `list_url`, `manifest_digest`, `provenance_mode`, `revision`, `revision_url`, `state`, `state_label`, `state_note` | `expires`, `issued`, `notice`, `revoke_form`, `run_link`, `start_form` | — |
+| `research_grant_receipt` | `actor`, `brief_id`, `brief_url`, `budget`, `digest`, `grant_id`, `history_url`, `list_url`, `manifest_digest`, `plan_url`, `provenance_mode`, `revision`, `revision_url`, `state`, `state_label`, `state_note` | `expires`, `issued`, `notice`, `revoke_form`, `run_link`, `start_form` | — |
 | `research_run` | `actual_spend`, `brief_id`, `brief_url`, `ceiling`, `ceiling_percent`, `estimate_label`, `estimated_microusd`, `estimated_usd`, `grant_id`, `grant_url`, `list_url`, `provenance_mode`, `refresh_url`, `reserved_tokens`, `run_id`, `settled_tokens`, `status`, `status_label`, `status_note`, `unknown_attempts`, `used_tokens` | `artifacts`, `attempt_rows`, `audit_pager`, `cancel_form`, `created`, `event_rows`, `finished`, `next_wake`, `node_rows`, `notice` | — |
 | `research_grant_history` | `brief_id`, `brief_url`, `list_url`, `plan_url` | `grants`, `grants_pager`, `notice` | — |
 | `research_grant_form` | `action_url`, `budget`, `confirm_error`, `confirm_hint`, `digest`, `key` | — | `confirm_invalid_attr` |
@@ -91,7 +91,7 @@ table equals the templates.
 | `research_grants_table` | — | `rows` | — |
 | `research_grant_row` | `digest`, `digest_short`, `grant_id`, `grant_url`, `revision` | `expires`, `issued`, `run_cell` | — |
 | `research_grants_empty` | `plan_url` | — | — |
-| `research_cursor_pager` | `first_label`, `first_url`, `next_label`, `next_url`, `pager_label`, `range_label` | — | `first_attr`, `next_attr` |
+| `research_cursor_pager` | `first_label`, `first_url`, `next_label`, `next_url`, `pager_label`, `range_label` | — | `next_attr`, `prev_attr` |
 | `research_run_node_row` | `generation`, `node`, `node_label`, `status`, `status_label` | `available`, `task_text` | — |
 | `research_attempt_row` | `charged`, `estimate_text`, `generation`, `node`, `node_label`, `reserved`, `status`, `status_label`, `unknown` | `deadline`, `input_text`, `output_text` | — |
 | `research_event_row` | `actor`, `operation_label`, `reason`, `seq` | `at`, `node_text` | — |

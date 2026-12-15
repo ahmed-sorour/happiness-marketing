@@ -64,6 +64,8 @@ for name in VIEWS + PARTIALS:
     check(labels <= set(slots), f"{name}: labels defined ({sorted(labels - set(slots))})")
     for frag in rv.FRAGMENTS.get(name, ()):
         check(frag in ids, f"{name}: fragment slot ${frag} used")
+    for a in (i for i in ids if i.endswith("_attr")):
+        check(("invalid_attr" if a.endswith("_invalid_attr") else a) in rv.ATTRS, f"{name}: ${a} is a closed-set attribute slot")
     src = p.read_text(encoding="utf-8")
     check("<script" not in src and "http-equiv" not in src, f"{name}: no script and no self-refresh")
 
@@ -129,6 +131,7 @@ for lang in ("ar", "en"):
         check(got == want, f"{lang} {n}: commands {sorted(want)} ({sorted(got)})")
         posts = re.findall(r'<form method="post"', b)
         check(len(posts) == len(want), f"{lang} {n}: one POST form per command")
+    check("/briefs/rb-x/revisions/1/execution-plan" in pages[lang, "grant-revoked"], f"{lang} receipt: links its execution plan")
     check("/runs/1/cancel" in pages[lang, "run-running"], f"{lang} run-running: cancel action")
 
 # 6. times, money, artifacts

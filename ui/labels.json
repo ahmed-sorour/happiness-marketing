@@ -689,5 +689,6 @@
  "research.unit.tok": "رمز",
  "research.unit.min": "دقيقة",
  "research.cmd.errors_title": "لم يُفوَّض شيء.",
- "research.cmd.errors_body": "صحّح الحقل أدناه ثم أرسل مجددًا."
+ "research.cmd.errors_body": "صحّح الحقل أدناه ثم أرسل مجددًا.",
+ "research.grant.plan_link": "عرض خطة التنفيذ"
 }
