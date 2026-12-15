@@ -1,4 +1,5 @@
 """Scoped local research command and receipt JSON endpoints."""
+import research_execution_view
 import re
 from urllib.parse import parse_qsl
 
@@ -19,6 +20,8 @@ def number(raw):
 
 def handle(handler, match, brands):
     brand, brief, revision, version_action, kind, identifier, action = match.groups()
+    fields=None
+    html="text/html" in handler.headers.get("Accept","") and not handler.wants_json()
     try:
         require(brand in brands,404,"unknown")
         engine = ResearchDirector(handler.server.db_path,handler.server.tenant,brand)
@@ -39,12 +42,14 @@ def handle(handler, match, brands):
         elif handler.command == "POST" and not query:
             if version_action == "grants":
                 fields = handler.read_form(("digest","budget","key","confirm"))
+                require(str(fields.get("budget","")).isascii() and str(fields.get("budget","")).isdigit() and len(fields["budget"])<=5,400,"invalid_budget")
                 require(fields.get("confirm")=="authorize",400,"confirmation_required")
                 receipt = engine.authorize(brief,int(revision),fields.get("digest"),fields.get("key"),number(fields.get("budget")))
                 result = engine.grant_receipt(receipt)
             else:
                 require((kind,action) in (("grants","runs"),("grants","revoke"),("runs","cancel")),404,"unknown")
-                key = handler.read_form(("key",)).get("key")
+                fields = handler.read_form(("key",))
+                key = fields.get("key")
                 if action == "runs":
                     result = dict(run_id=engine.start(int(identifier),key))
                 elif action == "revoke":
@@ -53,8 +58,23 @@ def handle(handler, match, brands):
                     result = engine.cancel(int(identifier),key)
         else:
             raise Refusal(404,"unknown")
+        if html:
+            if handler.command=="POST":
+                target="runs" if action in ("runs","cancel") else "grants"
+                rid=result.get("run_id") or result.get("grant_id") or identifier
+                handler.send_response(303)
+                handler.send_header("Location",f"/brands/{brand}/research/{target}/{rid}")
+                handler.end_headers()
+                return
+            return research_execution_view.page(handler,match,brands,result)
         return handler.json_response(result)
     except Refusal as exc:
-        return handler.json_response(dict(error=exc.reason),exc.status)
+        code="unknown" if exc.status==404 else exc.reason
+        payload=dict(error=code,field={"confirmation_required":"confirm","invalid_budget":"budget"}.get(code))
+        if html and exc.status!=404:
+            return research_execution_view.page(handler,match,brands,payload,fields,exc.status)
+        if html:
+            return handler.error_page(404)
+        return handler.json_response(payload,exc.status)
     except ValueError:
-        return handler.json_response(dict(error="invalid_request"),400)
+        return handler.json_response(dict(error="invalid_request",field=None),400)
