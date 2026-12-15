@@ -1,0 +1,12 @@
+<article class="card artifact stack-sm" id="artifact-$node-$generation" data-node="$node" data-review="$review_state" data-gap="$gap">
+<div class="row row-between"><h3 class="card-title"><bdi>$node_label</bdi> <span class="small muted">$l_run_col_attempt <span class="num">$generation</span></span></h3><span><span class="chip" data-state="unreviewed">$review_label</span> <span class="chip synthetic-chip">$l_synthetic_chip</span></span></div>
+<p class="alert" data-tone="warning" role="note">$l_art_unreviewed_note</p>
+$gap_notice
+<dl class="kv small">
+<dt>$l_art_capability</dt><dd><code class="ref" dir="ltr">$capability</code></dd>
+<dt>$l_art_format</dt><dd><code class="ref" dir="ltr">$format</code></dd>
+<dt>$l_provenance</dt><dd><code class="ref" dir="ltr">$provenance_mode</code></dd>
+<dt>$l_art_digest</dt><dd><code class="ref" dir="ltr">$digest</code></dd>
+</dl>
+$citations
+</article>

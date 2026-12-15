@@ -20,6 +20,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import research_view as rv  # noqa: E402
+import research_exec_view  # noqa: E402,F401  (registers the execution views' fragment slots)
 
 UI = HERE.parent
 passed, failed = 0, []
@@ -39,7 +40,8 @@ def ids(path):
 
 
 # 1. slot table ⇄ templates
-doc = (UI / "docs" / "wp6-templates.md").read_text(encoding="utf-8")
+# Increment 1 slots live in wp6-templates.md §6; the Increment 2 execution views in wp6-execution-templates.md §3.
+doc = "".join(p.read_text(encoding="utf-8") for p in (UI / "docs" / "wp6-templates.md", UI / "docs" / "wp6-execution-templates.md") if p.exists())
 table = {}
 for m in re.finditer(r"^\| `(research_[a-z_]+)` \| (.*?) \| (.*?) \| (.*?) \|$", doc, re.M):
     cols = [set(re.findall(r"`([a-z_0-9]+)`", c)) for c in m.groups()[1:]]
