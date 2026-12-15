@@ -1,0 +1,43 @@
+<div class="page research" data-view="execution-plan" data-revision="$revision">
+<aside class="data-banner synthetic-banner" role="note" aria-label="$l_synthetic_label"><span><strong>$l_synthetic_title</strong> · $l_synthetic_text</span></aside>
+<nav class="breadcrumb" aria-label="$l_crumbs"><a href="$list_url">$l_briefs_title</a> / <a href="$brief_url"><code class="ref" dir="ltr">$brief_id</code></a> / <span aria-current="page">$l_plan_title <span class="num">r$revision</span></span></nav>
+$notice
+$form_errors
+<p class="lead view-lead">$l_plan_lead</p>
+<div class="review">
+<div class="review-content stack-lg">
+<section class="card stack-sm" aria-labelledby="terms-h"><h2 id="terms-h" class="card-title">$l_plan_terms</h2>
+<dl class="kv">
+<dt>$l_field_question</dt><dd><bdi dir="auto">$question</bdi></dd>
+<dt>$l_plan_revision</dt><dd class="num">r$revision</dd>
+<dt>$l_plan_digest</dt><dd><code class="ref" dir="ltr">$digest</code></dd>
+<dt>$l_brief_digest</dt><dd><code class="ref" dir="ltr">$brief_digest</code></dd>
+<dt>$l_manifest_digest</dt><dd><code class="ref" dir="ltr">$manifest_digest</code></dd>
+<dt>$l_registry_revision</dt><dd><code class="ref" dir="ltr">$registry_revision</code></dd>
+<dt>$l_adapter_revision</dt><dd><code class="ref" dir="ltr">$adapter_revision</code></dd>
+<dt>$l_plan_budget</dt><dd><span class="num">$budget_display</span> $l_unit_tok</dd>
+<dt>$l_plan_lifetime</dt><dd><span class="num">$ttl_minutes</span> $l_unit_min</dd>
+<dt>$l_plan_attempts</dt><dd><span class="num">$max_attempts</span> · <code class="ref" dir="ltr">$retry_policy</code></dd>
+<dt>$l_plan_lease</dt><dd><span class="num">$lease_seconds</span> $l_unit_seconds</dd>
+<dt>$l_plan_output</dt><dd><span class="num">$output_tokens</span> $l_unit_tok</dd>
+<dt>$l_plan_tariff</dt><dd><span class="prov" data-prov="estimate">$l_prov_estimate</span> <code class="ref" dir="ltr">$tariff</code></dd>
+<dt>$l_actual_spend</dt><dd><span class="prov" data-prov="actual">$l_prov_actual</span> <span class="num" dir="ltr">$actual_spend</span></dd>
+<dt>$l_provenance</dt><dd><code class="ref" dir="ltr">$provenance_mode</code> <span class="chip synthetic-chip">$l_synthetic_chip</span></dd>
+</dl>
+<p class="small muted">$l_plan_digest_note</p>
+<form method="get" action="$plan_url" class="ceiling-form budget-form" novalidate>
+<div class="field" data-field="budget"><label for="budget">$l_field_budget</label><p class="hint" id="budget-hint">$budget_hint</p>
+<div class="row"><input id="budget" name="budget" class="num" dir="ltr" inputmode="numeric" autocomplete="off" aria-describedby="budget-hint budget-error" value="$budget_value"$budget_invalid_attr><button type="submit" class="btn">$l_plan_budget_apply</button></div>
+<p class="field-error" id="budget-error">$budget_error</p></div>
+</form>
+</section>
+<section class="card stack-sm" aria-labelledby="evidence-h"><h2 id="evidence-h" class="card-title">$l_plan_sources</h2>$evidence<p class="small muted">$l_plan_sources_note</p></section>
+<section class="card stack-sm" aria-labelledby="nodes-h"><h2 id="nodes-h" class="card-title">$l_preview_nodes</h2><ol class="steps">$nodes</ol></section>
+</div>
+<aside class="card decision-panel" aria-labelledby="auth-h"><h2 id="auth-h" class="panel-title">$l_grant_form_title</h2>
+$grant_form
+<p class="small muted">$l_grant_form_single</p>
+<p class="small"><a href="$history_url">$l_grants_link</a></p>
+</aside>
+</div>
+</div>

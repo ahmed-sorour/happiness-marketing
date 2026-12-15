@@ -1,0 +1,23 @@
+<div class="page research" data-view="grant" data-grant-state="$state">
+<aside class="data-banner synthetic-banner" role="note" aria-label="$l_synthetic_label"><span><strong>$l_synthetic_title</strong> · $l_synthetic_text</span></aside>
+<nav class="breadcrumb" aria-label="$l_crumbs"><a href="$list_url">$l_briefs_title</a> / <a href="$brief_url"><code class="ref" dir="ltr">$brief_id</code></a> / <a href="$history_url">$l_grants_title</a> / <span aria-current="page">$l_grant_title <span class="num">#$grant_id</span></span></nav>
+$notice
+<p class="lead view-lead">$l_grant_lead</p>
+<section class="card stack-sm" aria-labelledby="grant-h">
+<div class="row row-between"><h2 id="grant-h" class="card-title">$l_grant_status</h2><span class="chip" data-state="$state">$state_label</span></div>
+<p class="small">$state_note</p>
+<dl class="kv">
+<dt>$l_grant_brief</dt><dd><a href="$revision_url"><code class="ref" dir="ltr">$brief_id</code> <span class="num">r$revision</span></a></dd>
+<dt>$l_grant_by</dt><dd><code class="ref" dir="ltr">$actor</code></dd>
+<dt>$l_grant_issued</dt><dd>$issued</dd>
+<dt>$l_grant_expires</dt><dd>$expires</dd>
+<dt>$l_plan_budget</dt><dd><span class="num">$budget</span> $l_unit_tok</dd>
+<dt>$l_plan_digest</dt><dd><code class="ref" dir="ltr">$digest</code></dd>
+<dt>$l_manifest_digest</dt><dd><code class="ref" dir="ltr">$manifest_digest</code></dd>
+<dt>$l_provenance</dt><dd><code class="ref" dir="ltr">$provenance_mode</code> <span class="chip synthetic-chip">$l_synthetic_chip</span></dd>
+<dt>$l_grant_run</dt><dd>$run_link</dd>
+</dl>
+<div class="actions-row">$start_form$revoke_form</div>
+<p class="small muted">$l_grant_frozen</p>
+</section>
+</div>

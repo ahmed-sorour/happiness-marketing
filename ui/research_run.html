@@ -1,0 +1,39 @@
+<div class="page research" data-view="run" data-status="$status">
+<aside class="data-banner synthetic-banner" role="note" aria-label="$l_synthetic_label"><span><strong>$l_synthetic_title</strong> · $l_synthetic_text</span></aside>
+<nav class="breadcrumb" aria-label="$l_crumbs"><a href="$list_url">$l_briefs_title</a> / <a href="$brief_url"><code class="ref" dir="ltr">$brief_id</code></a> / <a href="$grant_url">$l_grant_title <span class="num">#$grant_id</span></a> / <span aria-current="page">$l_run_title <span class="num">#$run_id</span></span></nav>
+$notice
+<p class="lead view-lead">$l_run_lead</p>
+<nav class="section-nav" aria-label="$l_run_sections"><a href="#nodes">$l_run_nodes</a><a href="#artifacts">$l_art_title</a><a href="#usage">$l_usage_title</a><a href="#audit">$l_audit_title</a></nav>
+<section class="card stack-sm" aria-labelledby="run-h">
+<div class="row row-between"><h2 id="run-h" class="card-title">$l_run_status</h2><span class="chip" data-state="$status">$status_label</span></div>
+<p class="small" role="status" id="run-status">$status_note</p>
+<dl class="kv">
+<dt>$l_run_started</dt><dd>$created</dd>
+<dt>$l_run_finished</dt><dd>$finished</dd>
+<dt>$l_run_wake</dt><dd>$next_wake</dd>
+<dt>$l_run_grant</dt><dd><a href="$grant_url">$l_grant_title <span class="num">#$grant_id</span></a></dd>
+<dt>$l_provenance</dt><dd><code class="ref" dir="ltr">$provenance_mode</code> <span class="chip synthetic-chip">$l_synthetic_chip</span></dd>
+</dl>
+<div class="actions-row"><a class="btn btn-sm btn-ghost" href="$refresh_url" id="run-refresh">$l_run_refresh</a>$cancel_form</div>
+<p class="small muted">$l_run_refresh_note</p>
+</section>
+<section class="section" id="nodes" aria-labelledby="nodes-h"><h2 id="nodes-h">$l_run_nodes</h2>
+<div class="table-wrap" role="region" aria-labelledby="nodes-h" tabindex="0"><table class="table node-table"><thead><tr><th scope="col">$l_run_col_node</th><th scope="col">$l_run_col_status</th><th scope="col">$l_run_col_attempt</th><th scope="col">$l_run_col_available</th><th scope="col">$l_run_col_task</th></tr></thead><tbody>$node_rows</tbody></table></div>
+</section>
+<section class="section" id="artifacts" aria-labelledby="art-h"><h2 id="art-h">$l_art_title</h2><p class="small muted">$l_art_lead</p><div class="stack artifact-list">$artifacts</div></section>
+<section class="section" id="usage" aria-labelledby="usage-h"><h2 id="usage-h">$l_usage_title</h2><p class="small muted">$l_usage_lead</p>
+<div class="metric-cards">
+<div class="card metric" data-prov="estimate"><span class="prov" data-prov="estimate">$l_prov_estimate</span><span class="small">$estimate_label</span><span class="metric-value num" dir="ltr">$estimated_usd</span><span class="small muted"><span class="num">$estimated_microusd</span> $l_unit_micro</span></div>
+<div class="card metric metric-actual"><span class="prov" data-prov="actual">$l_prov_actual</span><span class="small">$l_actual_spend</span><span class="metric-value num" dir="ltr">$actual_spend</span></div>
+<div class="card metric"><span class="small">$l_usage_ceiling</span><span class="metric-value num" dir="ltr">$ceiling_percent%</span><span class="small muted"><span class="num">$used_tokens</span> / <span class="num">$ceiling</span> $l_unit_tok</span>
+<dl class="kv small"><dt>$l_usage_settled</dt><dd class="num">$settled_tokens</dd><dt>$l_usage_reserved</dt><dd class="num">$reserved_tokens</dd><dt>$l_usage_unknown_n</dt><dd class="num">$unknown_attempts</dd></dl></div>
+</div>
+<h3 id="attempts-h">$l_usage_attempts</h3>
+<div class="table-wrap" role="region" aria-labelledby="attempts-h" tabindex="0"><table class="table usage-table"><thead><tr><th scope="col">$l_run_col_node</th><th scope="col">$l_run_col_attempt</th><th scope="col">$l_run_col_status</th><th scope="col" class="n">$l_usage_col_in</th><th scope="col" class="n">$l_usage_col_out</th><th scope="col" class="n">$l_usage_col_reserved</th><th scope="col" class="n">$l_usage_col_charged</th><th scope="col" class="n">$l_usage_col_estimate</th></tr></thead><tbody>$attempt_rows</tbody></table></div>
+<p class="small muted">$l_usage_unknown_note</p>
+</section>
+<section class="section" id="audit" aria-labelledby="audit-h"><h2 id="audit-h">$l_audit_title</h2><p class="small muted">$l_audit_lead</p>
+<div class="table-wrap" role="region" aria-labelledby="audit-h" tabindex="0"><table class="table audit-table"><thead><tr><th scope="col">$l_audit_col_seq</th><th scope="col">$l_audit_col_at</th><th scope="col">$l_audit_col_actor</th><th scope="col">$l_audit_col_what</th><th scope="col">$l_run_col_node</th></tr></thead><tbody>$event_rows</tbody></table></div>
+$audit_pager
+</section>
+</div>

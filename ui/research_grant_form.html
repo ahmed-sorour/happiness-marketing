@@ -1,0 +1,11 @@
+<form method="post" action="$action_url" class="stack-sm auth-form" novalidate>
+<input type="hidden" name="digest" value="$digest"><input type="hidden" name="budget" value="$budget"><input type="hidden" name="key" value="$key">
+<p><strong>$l_grant_allows</strong></p>
+<ul class="checklist"><li>$l_grant_a1</li><li>$l_grant_a2</li><li>$l_grant_a3</li></ul>
+<p><strong>$l_grant_denies</strong></p>
+<ul class="checklist no"><li>$l_grant_d1</li><li>$l_grant_d2</li><li>$l_grant_d3</li></ul>
+<div class="field" data-field="confirm"><label class="check"><input type="checkbox" id="confirm" name="confirm" value="authorize" aria-describedby="confirm-hint confirm-error"$confirm_invalid_attr><span>$l_field_confirm</span></label>
+<p class="hint" id="confirm-hint">$confirm_hint</p>
+<p class="field-error" id="confirm-error">$confirm_error</p></div>
+<button type="submit" class="btn btn-primary btn-block">$l_grant_submit</button>
+</form>
