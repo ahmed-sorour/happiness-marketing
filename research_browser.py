@@ -106,7 +106,8 @@ def handle(handler,db,route,brands):
                             for s in origin["plan"]["sources"]),404,"unknown")
                 back=(match[1],view.urls(brand)["revision"](match[1],match[2]))
             else:
-                require(not suffix and brief!="new" and re.fullmatch(r"page=[1-9][0-9]{0,6}",query),400,"invalid_page")
+                paged_detail = suffix=="latest" or (not suffix and brief!="new")
+                require(paged_detail and re.fullmatch(r"page=[1-9][0-9]{0,6}",query),400,"invalid_page")
                 page=int(query[5:])
         if source:
             data=research.source(db,(tenant,brand),source,int(source_rev))

@@ -63,3 +63,13 @@ class ResearchBrowserTest(unittest.TestCase):
         self.assertIn('href="'+self.base+'/new/latest"',self.req(self.base)[2])
         self.assertIn('data-view="brief"',self.req(self.base+"/new/latest")[2])
         self.assertIn('name="brief_id"',self.req(self.base+"/new")[2])
+        values=dict(self.fields)
+        del values["brief_id"]
+        for revision in range(1,26):
+            values["expected_revision"]=str(revision)
+            self.assertEqual(self.req(self.base+"/new",values)[0],303)
+        page2=self.base+"/new/latest?page=2"
+        self.assertIn('href="'+page2+'"',self.req(self.base+"/new/latest")[2])
+        status,_,history=self.req(page2)
+        self.assertEqual(status,200)
+        self.assertIn('href="'+self.base+'/new/revisions/1"',history)
