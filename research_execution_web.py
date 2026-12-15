@@ -25,10 +25,16 @@ def handle(handler, match, brands):
     try:
         require(brand in brands,404,"unknown")
         engine = ResearchDirector(handler.server.db_path,handler.server.tenant,brand)
-        pairs = parse_qsl(handler.path.partition("?")[2],strict_parsing=True,max_num_fields=2)
+        raw=handler.path.partition("?")[2]
+        require(not re.search(r"%(?![0-9A-Fa-f]{2})",raw),400,"invalid_query")
+        pairs = parse_qsl(raw,strict_parsing=True,max_num_fields=2,keep_blank_values=True,errors="strict")
         query = dict(pairs)
         require(len(query)==len(pairs),400,"invalid_query")
+        if handler.command=="POST":
+            require(not query,400,"invalid_query")
         if handler.command == "GET":
+            allowed = {"budget"} if version_action=="execution-plan" else {"before","limit"} if brief and not revision else {"cursor","limit"} if kind=="runs" and not action else set()
+            require(query.keys() <= allowed,400,"invalid_query")
             if version_action == "execution-plan" and query.keys() <= {"budget"}:
                 result = engine.preview(brief,int(revision),number(query.get("budget","10000")))
             elif brief and not revision and query.keys() <= {"before","limit"}:
@@ -77,4 +83,7 @@ def handle(handler, match, brands):
             return handler.error_page(404)
         return handler.json_response(payload,exc.status)
     except ValueError:
-        return handler.json_response(dict(error="invalid_request",field=None),400)
+        payload=dict(error="invalid_request",field=None)
+        if html:
+            return research_execution_view.page(handler,match,brands,payload,fields,400)
+        return handler.json_response(payload,400)

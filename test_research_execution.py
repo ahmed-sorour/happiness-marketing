@@ -198,3 +198,13 @@ class ResearchExecutionTest(unittest.TestCase):
         self.assertEqual(code,200)
         self.assertIn("<time datetime=",receipt)
         self.assertIn(location+"/runs",receipt)
+
+        self.assertEqual(request(version+"execution-plan?unknown=x")[0],400)
+        self.assertEqual(request(version+"execution-plan?budget=")[0],400)
+        code,_,error=request(version+"execution-plan?bad",accept="text/html")
+        self.assertEqual(code,400)
+        self.assertIn('role="alert"',error)
+        future=version.replace("/1/","/999/")
+        self.assertEqual(request(future+"grants",fields),request(base+"grants/999"))
+        self.assertIn(version+"execution-plan",receipt)
+        self.assertIn(base+"briefs/winter/grants",receipt)

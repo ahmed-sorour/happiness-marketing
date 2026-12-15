@@ -65,7 +65,7 @@ class ResearchDirector(Director):
     def authorize(self, brief, revision, digest, key, budget=10000):
         with self.transaction("authorize") as db:
             latest = self.latest(db,brief)
-            require(latest is not None,404,"unknown")
+            require(latest is not None and 1 <= revision <= latest,404,"unknown")
             require(isinstance(digest,str) and re.fullmatch("[0-9a-f]{64}",digest),400,"invalid_digest")
             def issue():
                 require(revision == latest,409,"stale_preview")

@@ -72,18 +72,22 @@ def page(handler, route, brands, result, fields=None, status=200):
         if operation:
             view='research_execution_plan'
             title=tr('Research execution plan','خطة تنفيذ البحث')
+            body='<p>'+tr('Research authorization uses the execution-plan digest. Discovery preview has its own digest.','يستخدم التفويض بصمة خطة التنفيذ. لمعاينة الاكتشاف بصمة مستقلة.')+'</p>'+body
             controls=form(path.rsplit('/',1)[0]+'/grants',authorize,dict(digest=result['digest'],budget=result['plan']['limits']['max_tokens']),confirm)
             controls+=link(f'{base}/briefs/{brief}/grants',tr('Grant history','سجل التفويضات'))
         elif brief:
             view='research_grant_history'
             title=tr('Grant history','سجل التفويضات')
             for row in result['items']:
-                controls+=link(f"{base}/grants/{row['grant_id']}",str(row['grant_id']))
+                controls+=link(f"{base}/grants/{row['grant_id']}",tr('Research grant','تفويض البحث')+' #'+str(row['grant_id']))
             if result['next_before']:
                 controls+=link(path+'?before='+str(result['next_before']),tr('Next','التالي'))
         elif kind=='grants':
             view='research_grant_receipt'
             title=tr('Research grant','تفويض البحث')
+            brief_url=f"{base}/briefs/{result['brief_id']}"
+            controls+=link(brief_url+'/grants',tr('Grant history','سجل التفويضات'))
+            controls+=link(brief_url+f"/revisions/{result['revision']}/execution-plan",tr('Review execution plan','عرض خطة التنفيذ'))
             if result['state']=='active':
                 controls+=form(path+'/runs',tr('Start run','بدء التشغيل'),{})
             if result['run']:
@@ -93,6 +97,7 @@ def page(handler, route, brands, result, fields=None, status=200):
         else:
             view='research_run'
             title=tr('Research run','تشغيل البحث')
+            controls+=link(f"{base}/grants/{result['run']['grant_id']}",tr('Grant receipt','إيصال التفويض'))
             controls+=link(handler.path,tr('Refresh status','تحديث الحالة'))
             if result['run']['status']=='running':
                 controls+=form(path+'/cancel',tr('Cancel run','إلغاء التشغيل'),{})
