@@ -166,6 +166,10 @@ def save(db, tenant, brand, brief_id, expected_revision, document):
 
 def preview(db, tenant, brand, brief_id, revision):
     db.execute("BEGIN")
+    return preview_snapshot(db, tenant, brand, brief_id, revision)
+
+
+def preview_snapshot(db, tenant, brand, brief_id, revision):
     check_scope(db,tenant,brand)
     require(type(revision) is int and 0<revision<2**63,400,"invalid_revision")
     scope=(tenant,brand)

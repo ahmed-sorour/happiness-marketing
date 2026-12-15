@@ -50,7 +50,11 @@ def initialize(db):
                 {when} BEGIN SELECT RAISE(ABORT,'Immutable execution identity or record'); END""")
 
     # REPLACE can suppress implicit DELETE triggers on connections with default pragmas.
-    for table in (*immutable, "production_task", "execution_attempt"):
+    protect_replacements(db, (*immutable, "production_task", "execution_attempt"))
+
+
+def protect_replacements(db, tables):
+    for table in tables:
         columns = db.execute(f"PRAGMA table_info({table})").fetchall()
         keys = [[c[1] for c in columns if c[5]]]
         for index in db.execute(f"PRAGMA index_list({table})"):

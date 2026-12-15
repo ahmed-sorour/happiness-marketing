@@ -2,6 +2,7 @@ import sqlite3
 import unicodedata
 import execution_schema
 import research_schema
+import research_ledger
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -118,6 +119,7 @@ def initialize(path, tenant="pilot"):
         execution_schema.initialize(db)
         db.executemany("INSERT INTO brand VALUES (?, ?) ON CONFLICT(id) DO NOTHING", seed_brands)
         research_schema.initialize(db, tenant, seed_brands)
+        research_ledger.initialize(db)
 
 
 def brands(db):
