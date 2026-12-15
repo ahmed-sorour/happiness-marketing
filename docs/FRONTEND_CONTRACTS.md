@@ -55,3 +55,11 @@ Scoped field errors return 400 with field codes and retained safe input. Stale a
 | C9 | version_item.created_by_label, change_request_item.requested_by_label, proposal_page.approver_label and task_item.owner_label are escaped display names from actor.<fixture-id>. Existing actor bindings keep the stored identifier. An absent approval has an empty approver_label. |
 
 Claude owns the final flat templates and wording in ui/. The backend supplies Arabic defaults until wiring. Actor display labels are presentation-only. Persisted actors, timestamps and decision semantics are unchanged.
+
+## WP6-D04 · Research representation and template handoff
+
+Ahmed approved server-rendered named templates and a stable JSON integration API. The shell selects Arabic RTL or English LTR. Claude owns UI wiring after agreement on these slots. Codex owns scope, escaping, handlers and status mapping. [Owner decision](https://github.com/ahmed-sorour/happiness-marketing/pull/17#issuecomment-7695663321)
+
+- Under a scoped brand’s research root, GET `briefs?page=N` lists latest revisions and GET `briefs/{id}?page=N` lists history. Pages start at 1 and contain up to 25 rows ordered by save time descending, revision descending, then ID. The response has `items`, `page` and nullable `next_page`. Each row carries ID, revision, digest, question, market, language, register, observed_to and UTC saved_at. Legacy timestamps remain null. Preview and catalog report the deterministic evaluation date outside the sealed plan.
+- With `Accept: text/html`, the server renders `research_briefs` or `research_revisions` with trusted `items` and `pagination` fragments. `research_source`, `research_preview`, `research_catalog` and `research_saved` receive escaped `content`. JSON remains the default for existing callers.
+- Errors use HTTP 400, 403, 409 or 503 and JSON `{error,field}` with a stable code and nullable field. HTML POST validation returns `research_form` with escaped `action_url`, `expected_revision`, `document_value`, `field`, `error_text`, `revision_label`, `document_label` and `save_label`. Unknown and inaccessible objects use the same generic 404 body across representations.

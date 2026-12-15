@@ -21,7 +21,7 @@ def document():
     return dict(question="Synthetic <offer>?", intended_use="Fixture planning", market="AE",
                 language="ar-AE", dialect="Gulf", register="formal", observed_from="2026-12-01",
                 observed_to="2026-12-02", products=["market","brand"],
-                sources=[dict(source_id="catalog",revision=1),dict(source_id="guide",revision=1)])
+                sources=[dict(source_id="catalog",revision=2),dict(source_id="guide",revision=1)])
 
 
 class DiscoveryTest(unittest.TestCase):
@@ -55,7 +55,7 @@ class DiscoveryTest(unittest.TestCase):
         with patch.object(research,"REGISTRY_REVISION","fixture-graph-v2"):
             self.assertNotEqual(self.preview()["digest"],first["digest"])
         self.assertEqual([n["capability"] for n in first["plan"]["graph"]],["brand-intelligence","market-research"])
-        fields["sources"][0 if fields["sources"][0]["source_id"]=="catalog" else 1]["revision"]=2
+        fields["sources"].append(dict(source_id="season",revision=1))
         with self.assertRaises(Refusal) as stale:
             self.save(fields)
         self.assertEqual(stale.exception.status,409)
@@ -65,7 +65,7 @@ class DiscoveryTest(unittest.TestCase):
         self.assertEqual(self.preview(),first)
         self.assertEqual(self.save(),receipts[0])
         evidence=first["plan"]["sources"][0]
-        self.assertEqual(evidence["value"],dict(coefficient=3000,exponent=-2,unit="fixture-currency/pack"))
+        self.assertEqual(evidence["value"],dict(coefficient=4000,exponent=-2,unit="fixture-currency/pack"))
         self.assertEqual(evidence["freshness_policy"]["validity_days"],7)
         self.assertEqual(evidence["rights"],"synthetic_fixture")
         with self.assertRaises(ValueError):
@@ -140,11 +140,11 @@ class DiscoveryTest(unittest.TestCase):
         threading.Thread(target=app.serve_forever,daemon=True).start()
         self.addCleanup(app.server_close)
         self.addCleanup(app.shutdown)
-        def request(path,fields=None):
+        def request(path,fields=None,accept="application/json"):
             conn=http.client.HTTPConnection("127.0.0.1",app.server_port,timeout=5)
             try:
                 conn.request("POST" if fields else "GET",path,urlencode(fields) if fields else None,
-                             {"Origin":f"http://127.0.0.1:{app.server_port}",
+                             {"Accept":accept,"Origin":f"http://127.0.0.1:{app.server_port}",
                               "Content-Type":"application/x-www-form-urlencoded"})
                 response=conn.getresponse()
                 return response.status,response.read()
@@ -168,3 +168,35 @@ class DiscoveryTest(unittest.TestCase):
         empty=dict(document(),sources=[])
         self.assertEqual(request(url,dict(expected_revision="1",document=json.dumps(empty)))[0],200)
         self.assertEqual(self.preview(2)["plan"]["sources"],[])
+
+        for route in (base+"/briefs",url):
+            result=json.loads(request(route+"?page=1")[1])
+            self.assertEqual(result["items"][0]["revision"],2)
+            self.assertTrue(result["items"][0]["saved_at"].endswith("Z"))
+            self.assertEqual(json.loads(request(route+"?page=999")[1])["items"],[])
+        for changes,field in ((dict(language="en",dialect="Gulf"),"dialect"),
+                              (dict(observed_to="2026-12-06"),"observed_to"),
+                              (dict(sources=[dict(source_id="catalog",revision=1)]),"sources")):
+            bad=dict(expected_revision="2",document=json.dumps(dict(document(),question="<tag>",**changes)))
+            code,body=request(url,bad)
+            self.assertEqual(code,400)
+            self.assertEqual(json.loads(body)["field"],field)
+            code,body=request(url,bad,"text/html")
+            self.assertEqual(code,400)
+            self.assertIn(b"&lt;tag&gt;",body)
+            self.assertNotIn(b"<tag>",body)
+        self.assertEqual(request(base+"/briefs/absent",accept="text/html"),missing)
+        self.assertEqual(json.loads(request(base+"/catalog")[1])["evaluated_at"],"2026-12-05")
+
+        with store.database(self.path) as db:
+            db.execute("""CREATE TRIGGER simulated_storage_failure BEFORE INSERT ON research_brief_revision
+                          BEGIN SELECT RAISE(ABORT, 'synthetic failure'); END""")
+        submitted=dict(expected_revision="2",document=json.dumps(dict(document(),question="<retained>")))
+        status,body=request(url,submitted,"text/html")
+        self.assertEqual(status,503)
+        self.assertIn(b'&lt;retained&gt;',body)
+        self.assertNotIn(b'<retained>',body)
+        self.assertIn(b'name="expected_revision" value="2"',body)
+        status,body=request(url,submitted)
+        self.assertEqual((status,json.loads(body)),(503,dict(error="storage_unavailable",field=None)))
+        self.assertEqual(len(json.loads(request(url)[1])["items"]),2)

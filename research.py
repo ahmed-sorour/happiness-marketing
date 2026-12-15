@@ -9,6 +9,7 @@ from director import Refusal, require
 from director_fixture import canonical, digest
 from research_schema import SYNTHETIC
 
+EVALUATED_AT = "2026-12-05"
 REGISTRY_REVISION = "research-registry-v1"
 PRODUCTS = {"brand": "brand-intelligence", "competitors": "competitor-comparison",
             "audience": "audience-segmentation", "market": "market-research"}
@@ -86,7 +87,7 @@ def catalog(db, tenant, brand):
     check_scope(db,tenant,brand)
     scope=(tenant,brand)
     rows=db.execute("SELECT source_id,revision FROM source_revision WHERE tenant=? AND brand=? ORDER BY source_id,revision",scope)
-    return dict(provenance_mode=SYNTHETIC,products=sorted(PRODUCTS),
+    return dict(evaluated_at=EVALUATED_AT,provenance_mode=SYNTHETIC,products=sorted(PRODUCTS),
                 sources=[source(db,scope,*r) for r in rows])
 
 
@@ -128,6 +129,11 @@ def save(db, tenant, brand, brief_id, expected_revision, document):
     if prior:
         require(prior["revision"]==revision and prior["digest"]==fingerprint,409,"revision_conflict")
         return receipt
+    require(fields["language"].split("-")[0]=="ar" or fields["dialect"].casefold()=="none",
+            400,"invalid_dialect")
+    require(fields["observed_to"]<=EVALUATED_AT,400,"future_observation")
+    require(not any(e["revision"] < db.execute("SELECT max(revision) FROM source_revision WHERE tenant=? AND brand=? AND source_id=?",
+                (*scope,e["source_id"])).fetchone()[0] for e in entries),400,"superseded_source")
     current=db.execute("""SELECT coalesce(max(revision),0) FROM research_brief_revision
         WHERE tenant=? AND brand=? AND brief_id=?""",(*scope,brief_id)).fetchone()[0]
     require(current==expected_revision,409,"revision_conflict")
@@ -158,4 +164,25 @@ def preview(db, tenant, brand, brief_id, revision):
               graph=graph,registry_revision=REGISTRY_REVISION,adapter_revision="local-research-v1",
               limits=dict(max_nodes=len(graph),max_tokens=10000,ttl_seconds=3600,actual_spend_microusd=0),
               requires_human_authorization=True,provenance_mode=SYNTHETIC)
-    return dict(plan=plan,digest=digest(plan))
+    return dict(plan=plan,digest=digest(plan),evaluated_at=EVALUATED_AT)
+
+def listing(db, tenant, brand, brief_id, page):
+    db.execute("BEGIN")
+    check_scope(db,tenant,brand)
+    where="r.tenant=? AND r.brand=?"
+    args=[tenant,brand]
+    if brief_id:
+        where+=" AND r.brief_id=?"
+        args.append(brief_id)
+        require(db.execute("SELECT 1 FROM research_brief_revision r WHERE "+where,args).fetchone(),404,"unknown")
+    else:
+        where+=" AND r.revision=(SELECT max(x.revision) FROM research_brief_revision x WHERE (x.tenant,x.brand,x.brief_id)=(r.tenant,r.brand,r.brief_id))"
+    records=db.execute("""SELECT r.*,s.saved_at FROM research_brief_revision r
+        LEFT JOIN research_save_time s USING(tenant,brand,brief_id,revision) WHERE """+where+
+        " ORDER BY s.saved_at DESC,r.revision DESC,r.brief_id LIMIT 26 OFFSET ?",(*args,(page-1)*25)).fetchall()
+    items=[]
+    for row in records[:25]:
+        payload=json.loads(row["payload"])
+        items.append({**{k:payload[k] for k in ("brief_id","revision","question","market","language","register","observed_to")},
+                      "digest":row["digest"],"saved_at":row["saved_at"]})
+    return dict(items=items,page=page,next_page=page+1 if len(records)>25 else None)
