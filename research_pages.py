@@ -16,7 +16,9 @@ FORM = ('<p role="alert">$error_text</p><form action="$action_url" method="post"
         '<span id="field">$field</span><button>$save_label</button></form>')
 DEFAULTS={**{"research_"+k:'<pre class="raw">$content</pre>' for k in ("source","preview","catalog","saved")},
           **{"research_"+k:"<ul>$items</ul>$pagination" for k in ("briefs","revisions")},"research_form":FORM}
-FIELDS={"invalid_market":"market","invalid_language":"language","invalid_register":"register","invalid_dialect":"dialect",
+FIELDS={"invalid_intended_use":"intended_use","invalid_dialect_custom":"dialect_custom",
+        "invalid_intended_use_custom":"intended_use_custom","invalid_vocabulary_revision":"vocabulary_revision",
+        "invalid_market":"market","invalid_language":"language","invalid_register":"register","invalid_dialect":"dialect",
         "future_observation":"observed_to","invalid_interval":"observed_from","invalid_products":"products",
         "invalid_sources":"sources","invalid_source_reference":"sources","superseded_source":"sources",
         "invalid_revision":"expected_revision","revision_conflict":"expected_revision","invalid_fields":"document",
