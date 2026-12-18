@@ -259,9 +259,10 @@ def form_view(cat, brand, catalog, values=None, errors=None, current_revision=0,
     register_choices = "".join(render(cat, "research_choice", input_type="radio", name="register", choice_id=f"register-{r}", value=r,
                                       checked_attr=ATTRS["checked_attr"][v.get("register") == r], label=known(cat, "register", r))
                                for r in REGISTERS)
+    markets = MARKETS + ((v["market"],) if v.get("market") and v["market"] not in MARKETS else ())  # keep a saved market outside the list
     market_options = render(cat, "research_option", value="", selected_attr=ATTRS["selected_attr"][not v.get("market")], label=text(cat, "market.choose"))
     market_options += "".join(render(cat, "research_option", value=m, selected_attr=ATTRS["selected_attr"][v.get("market") == m],
-                                     label=f"{known(cat, 'market', m)} ({m})") for m in MARKETS)
+                                     label=f"{known(cat, 'market', m) or m} ({m})") for m in markets)
     langs = LANGUAGES if v.get("language", "ar-AE") in LANGUAGES else LANGUAGES + (v["language"],)
     language_options = "".join(render(cat, "research_option", value=t, selected_attr=ATTRS["selected_attr"][v.get("language", "ar-AE") == t],
                                       label=f"{known(cat, 'language', t) or t} ({t})") for t in langs)

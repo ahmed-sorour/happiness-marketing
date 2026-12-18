@@ -57,6 +57,15 @@ class ResearchBrowserTest(unittest.TestCase):
         self.assertEqual(self.req(self.base+"/fixture/revisions/9"),self.req(self.base+"/absent"))
         self.assertIn("Page not found",self.req(self.base+"/absent")[2])
 
+    def test_revise_keeps_a_valid_market_outside_the_list(self):
+        status,url,_=self.req(self.base,dict(self.fields,market="US"))
+        self.assertEqual((status,url),(303,self.base+"/fixture/revisions/1"))
+        form=self.req(self.base+"/fixture/revise")[2]
+        self.assertRegex(form,r'<option value="US"[^>]*\bselected\b')
+        values=dict(self.fields,market="US",expected_revision="1",question="revised")
+        del values["brief_id"]
+        self.assertEqual(self.req(self.base+"/fixture",values)[:2],(303,self.base+"/fixture/revisions/2"))
+
     def test_reserved_new_slug_retains_distinct_navigation(self):
         status,url,_=self.req(self.base,dict(self.fields,brief_id="new"))
         self.assertEqual((status,url),(303,self.base+"/new/revisions/1"))
