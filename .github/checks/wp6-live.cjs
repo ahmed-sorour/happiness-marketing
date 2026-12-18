@@ -18,6 +18,9 @@ async function exercise(browser, origin, lang, width) {
       dialect: 'Gulf', register: 'formal', observed_from: '2026-12-01',
       observed_to: '2026-12-02', products: ['brand'], sources: [{source_id:'guide', revision:1}]
     };
+    const faults = [];
+    page.on('pageerror', err => faults.push(err.message));
+    page.on('console', msg => { if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource:')) faults.push(msg.text()); });
     let scans = 0;
     async function inspect(name) {
       assert.equal(await page.locator('html').getAttribute('lang'), lang);
@@ -38,47 +41,49 @@ async function exercise(browser, origin, lang, width) {
       await inspect(name);
     }
     await visit(base + '/catalog', 'catalog');
-    // Seed the actual HTTP error form with a same-origin POST. Correct the error
-    // using the served controls so the test exercises their names and action.
-    const invalid = {...document, observed_to: '2099-01-01'};
-    const [refusal] = await Promise.all([
-      page.waitForNavigation(),
-      page.evaluate(({endpoint, invalid}) => {
-        const f = window.document.createElement('form');
-        f.method = 'POST';
-        f.action = endpoint;
-        for (const [name, value] of Object.entries({expected_revision:'0', document:JSON.stringify(invalid)})) {
-          const input = window.document.createElement('input');
-          input.name = name;
-          input.value = value;
-          f.appendChild(input);
-        }
-        window.document.body.appendChild(f);
-        f.submit();
-      }, {endpoint, invalid})
-    ]);
-    assert.equal(refusal.status(), 400);
-    await inspect('localized retained form');
-    const editor = page.locator('textarea[name="document"]');
-    assert.deepEqual(JSON.parse(await editor.inputValue()), invalid);
-    assert.equal(await page.getByRole('alert').count(), 1);
-    await editor.fill(JSON.stringify(document));
-    await editor.press('Tab');
-    assert.equal(await page.locator('form button').evaluate(el => el === window.document.activeElement), true);
-    const [saved] = await Promise.all([page.waitForNavigation(),page.keyboard.press('Enter')]);
-    assert.equal(saved.status(), 200);
-    await inspect('saved receipt');
-    await visit(base + '/briefs', 'brief list');
-    const history = page.locator('main a').filter({hasText: question});
-    await history.click();
-    assert.equal(new URL(page.url()).pathname, endpoint);
-    await inspect('revision history');
-    await page.locator('main a').filter({hasText: question}).click();
-    assert.equal(new URL(page.url()).pathname, endpoint + '/revisions/1/preview');
-    await inspect('sealed preview');
-    assert.equal(await page.locator('fixture').count(), 0);
-    await visit(base + '/sources/guide/revisions/1', 'source citation');
-    assert.equal(scans, 7);
+    await visit(base + '/briefs/new', 'structured create');
+    const form = page.locator('form').filter({has: page.locator('[name="vocabulary_revision"]')});
+    await form.locator('[name="brief_id"]').fill(brief);
+    await form.locator('[name="question"]').fill(question);
+    await form.locator('[name="intended_use"][value="other"]').check();
+    await form.locator('[name="intended_use_custom"]').fill('Synthetic <custom>');
+    await form.locator('[name="products"][value="brand"]').check();
+    await form.locator('[name="market"]').selectOption('AE');
+    await form.locator('[name="language"]').selectOption('ar-AE');
+    await form.locator('[name="dialect"]').selectOption('gulf');
+    await form.locator('[name="register"][value="formal"]').check();
+    await form.locator('[name="observed_from"]').fill('2026-12-01');
+    await form.locator('[name="observed_to"]').fill('2099-01-01');
+    await form.locator('[name="sources"][value="guide@1"]').check();
+    async function submit() {
+      return (await Promise.all([page.waitForNavigation(), form.locator('button[type="submit"]').press('Enter')]))[0];
+    }
+    assert.equal((await submit()).status(), 400);
+    assert.equal(await page.locator('#form-errors').evaluate(el=>el===window.document.activeElement),true);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('#observed_to').evaluate(el=>el===window.document.activeElement),true);
+    await inspect('structured refusal');
+    assert.equal(await form.locator('[name="question"]').inputValue(), question);
+    assert.equal(await form.locator('[name="observed_to"]').getAttribute('aria-invalid'),'true');
+    await form.locator('[name="observed_to"]').fill('2026-12-02');
+    assert.equal((await submit()).status(), 200);
+    assert.equal(new URL(page.url()).pathname, endpoint+'/revisions/1');
+    await inspect('created revision');
+    assert.equal(await page.locator('fixture,custom').count(),0);
+    await visit(base + '/briefs','brief list');
+    await page.locator('a[href="'+endpoint+'"]').first().click();
+    await inspect('latest detail and history');
+    await page.locator('a[href="'+endpoint+'/revise"]').click();
+    await inspect('prefilled revision');
+    assert.equal(await form.locator('[name="intended_use_custom"]').inputValue(),'Synthetic <custom>');
+    await form.locator('[name="question"]').fill(question+' revised');
+    assert.equal((await submit()).status(),200);
+    assert.equal(new URL(page.url()).pathname, endpoint+'/revisions/2');
+    await page.locator('a[href*="sources/guide/revisions/1"]').first().click();
+    await inspect('pinned citation');
+    assert.equal(await page.locator('[data-cited="true"]').count(),1);
+    assert.deepEqual(faults,[]);
     console.log(lang + ' ' + width + 'px: ' + scans + ' live axe scans passed');
   } finally {
     await context.close();

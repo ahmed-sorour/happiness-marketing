@@ -14,9 +14,8 @@ FORM = ('<p role="alert">$error_text</p><form action="$action_url" method="post"
         '<label>$revision_label<input name="expected_revision" value="$expected_revision"></label>'
         '<label>$document_label<textarea name="document" aria-describedby="field">$document_value</textarea></label>'
         '<span id="field">$field</span><button>$save_label</button></form>')
-DEFAULTS={**{"research_"+k:'<pre class="raw">$content</pre>' for k in ("source","preview","catalog","saved")},
-          **{"research_"+k:"<ul>$items</ul>$pagination" for k in ("briefs","revisions")},"research_form":FORM}
-FIELDS={"invalid_intended_use":"intended_use","invalid_dialect_custom":"dialect_custom",
+DEFAULTS={"research_catalog":'<pre class="raw">$content</pre>',"research_form":FORM}
+FIELDS={"invalid_id":"brief_id","invalid_question":"question","invalid_intended_use":"intended_use","invalid_dialect_custom":"dialect_custom",
         "invalid_intended_use_custom":"intended_use_custom","invalid_vocabulary_revision":"vocabulary_revision",
         "invalid_market":"market","invalid_language":"language","invalid_register":"register","invalid_dialect":"dialect",
         "future_observation":"observed_to","invalid_interval":"observed_from","invalid_products":"products",
@@ -53,7 +52,6 @@ def fail(handler,status,code,fields=None):
 
 
 def handle(handler,db,route,brands):
-    from server import render
     brand,resource,brief,revision,source_id,source_revision=route.groups()
     if brand not in brands:
         return handler.error_page(404)
@@ -66,22 +64,17 @@ def handle(handler,db,route,brands):
             raise Refusal(400,"invalid_page")
         if handler.command=="GET" and listing:
             result=research.listing(db,tenant,brand,brief,int(raw[5:]) if sep else 1)
-            view="revisions" if brief else "briefs"
         elif handler.command=="GET" and resource=="catalog":
             result=research.catalog(db,tenant,brand)
-            view="catalog"
         elif handler.command=="GET" and source_id:
             result=research.citation(db,tenant,brand,source_id,int(source_revision))
-            view="source"
         elif handler.command=="GET" and revision:
             result=research.preview(db,tenant,brand,brief,int(revision))
-            view="preview"
         elif handler.command=="POST" and brief and not revision:
             fields=handler.read_form(("expected_revision","document"))
             if not re.fullmatch(r"[0-9]{1,18}",fields.get("expected_revision","")):
                 raise Refusal(400,"invalid_revision")
             result=research.save(db,tenant,brand,brief,int(fields["expected_revision"]),research.parse_document(fields.get("document","")))
-            view="saved"
         else:
             return handler.error_page(404)
         db.commit()
@@ -94,20 +87,35 @@ def handle(handler,db,route,brands):
     except (ValueError,RecursionError):
         db.rollback()
         return fail(handler,400,"invalid_document",fields)
-    if not html(handler):
-        return handler.json_response(result)
-    base=f"/brands/{brand}/research/briefs"
-    items=[]
-    for item in result.get("items",[]):
-        url=base+"/"+item["brief_id"]
-        if brief:
-            url+=f"/revisions/{item['revision']}/preview"
-        items.append(f'<li><a href="{escape(url)}">{escape(item["question"])} · {item["revision"]}</a></li>')
-    pagination=""
-    if listing:
-        for n in (result["page"]-1,result["next_page"]):
-            if n:
-                pagination+=f'<a href="{escape(path)}?page={n}">{n}</a> '
-    body=render("research_"+view,content=escape(json.dumps(result,ensure_ascii=False,indent=2)),
-                items="".join(items),pagination=pagination)
-    return handler.page("Research" if handler.server.lang=="en" else "البحث",body,nav=handler.brand_nav(brand,brands))
+    return handler.json_response(result)
+
+
+def catalog_page(handler,db,brand,brands):
+    if handler.command != "GET" or "?" in handler.path:
+        return fail(handler,400,"invalid_request")
+    from server import render
+    result=research.catalog(db,handler.server.tenant,brand)
+    title="Research catalog" if handler.server.lang=="en" else "دليل البحث"
+    return handler.page(title,render("research_catalog",content=escape(json.dumps(result,ensure_ascii=False,indent=2))),
+                        nav=handler.brand_nav(brand,brands))
+
+
+def save_document(handler,db,brand,brief,fields):
+    """Compatibility for previously served document forms and their retries."""
+    try:
+        if not re.fullmatch(r"[0-9]{1,18}",fields.get("expected_revision","")):
+            raise Refusal(400,"invalid_revision")
+        receipt=research.save(db,handler.server.tenant,brand,brief,int(fields["expected_revision"]),
+                              research.parse_document(fields["document"]))
+        db.commit()
+    except (Refusal,ValueError,RecursionError,sqlite3.DatabaseError) as exc:
+        db.rollback()
+        if isinstance(exc,Refusal):
+            return fail(handler,exc.status,exc.reason,fields)
+        if isinstance(exc,sqlite3.DatabaseError):
+            return fail(handler,503,"storage_unavailable",fields)
+        return fail(handler,400,"invalid_document",fields)
+    handler.send_response(303)
+    handler.send_header("Location",f"/brands/{brand}/research/briefs/{brief}/revisions/{receipt['revision']}")
+    handler.send_header("Content-Length","0")
+    handler.end_headers()

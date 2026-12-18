@@ -44,9 +44,14 @@ def brief_fields(document):
     if structured:
         revision = document["vocabulary_revision"]
         require(type(revision) is int and revision == vocabulary.REVISION,400,"invalid_vocabulary_revision")
+    try:
+        question = normalized_text(document["question"],1000)
+    except Refusal:
+        raise Refusal(400,"invalid_question") from None
     data = {k:normalized_text(document[k],1000 if k in ("question","intended_use") else 64)
-            for k in BRIEF_FIELDS - {"products","sources"}
+            for k in BRIEF_FIELDS - {"products","sources","question"}
             if not structured or k not in vocabulary.LABELS}
+    data["question"] = question
     require(re.fullmatch("[A-Z]{2}",data["market"]),400,"invalid_market")
     # Supported BCP-47 subset: primary language, optional script, optional territory.
     require(re.fullmatch(r"[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-[A-Z]{2}|-[0-9]{3})?",data["language"]),
@@ -189,7 +194,9 @@ def preview_snapshot(db, tenant, brand, brief_id, revision):
     return dict(plan=plan,digest=digest(plan),evaluated_at=EVALUATED_AT)
 
 def listing(db, tenant, brand, brief_id, page):
-    db.execute("BEGIN")
+    require(type(page) is int and 1 <= page <= 1+(2**63-1)//25,400,"invalid_page")
+    if not db.in_transaction:
+        db.execute("BEGIN")
     check_scope(db,tenant,brand)
     where="r.tenant=? AND r.brand=?"
     args=[tenant,brand]

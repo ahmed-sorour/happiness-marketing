@@ -35,7 +35,7 @@ def catalog():
 
 
 def selection(document, language, *, legacy):
-    values = {"vocabulary_revision": REVISION}
+    values: dict[str, int | str] = {"vocabulary_revision": REVISION}
     for field, options in LABELS.items():
         raw = document[field]
         key = raw.casefold() if legacy else raw

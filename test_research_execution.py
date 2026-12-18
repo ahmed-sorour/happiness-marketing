@@ -154,14 +154,17 @@ class ResearchExecutionTest(unittest.TestCase):
         self.addCleanup(app.server_close)
         self.addCleanup(app.shutdown)
         base = "/brands/"+self.brand+"/research/"
-        def request(path,fields=None):
+        def request(path,fields=None,accept="application/json"):
             conn = http.client.HTTPConnection("127.0.0.1",app.server_port)
             try:
                 conn.request("POST" if fields else "GET",path,urlencode(fields) if fields else None,
                              {"Origin":f"http://127.0.0.1:{app.server_port}",
-                              "Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"})
+                              "Content-Type":"application/x-www-form-urlencoded","Accept":accept})
                 response = conn.getresponse()
-                return response.status,json.loads(response.read())
+                body=response.read()
+                if accept=="text/html":
+                    return response.status,response.getheader("Location"),body.decode()
+                return response.status,json.loads(body)
             finally:
                 conn.close()
         version = base+"briefs/winter/revisions/1/"
@@ -177,3 +180,38 @@ class ResearchExecutionTest(unittest.TestCase):
         url = base+f"runs/{run['run_id']}"
         self.assertEqual(request(url)[1]["run"]["status"],"succeeded")
         self.assertEqual(request(url.replace(self.brand,"sample-studio")),request(base+"runs/99"))
+
+        import re
+        code,_,page=request(version+"execution-plan",accept="text/html")
+        self.assertEqual(code,200)
+        self.assertIn('<form method="get"',page)
+        self.assertIn('type="hidden" name="budget" value="10000"',page)
+        code,_,page=request(version+"execution-plan?budget=1700",accept="text/html")
+        self.assertEqual(code,200)
+        sealed=re.search(r'name="digest" value="([0-9a-f]{64})"',page)[1]
+        self.assertNotEqual(sealed,plan["digest"])
+        self.assertIn('type="hidden" name="budget" value="1700"',page)
+        key=re.search(r'name="key" value="([0-9a-f]{32})"',page)[1]
+        fields=dict(budget=1700,digest=sealed,key=key)
+        self.assertEqual(request(version+"grants",fields),(400,dict(error="confirmation_required",field="confirm")))
+        code,_,retry=request(version+"grants",fields,"text/html")
+        self.assertEqual(code,400)
+        self.assertIn(key,retry)
+        fields["confirm"]="authorize"
+        code,location,_=request(version+"grants",fields,"text/html")
+        self.assertEqual(code,303)
+        self.assertEqual(request(version+"grants",fields,"text/html")[1],location)
+        code,_,receipt=request(location,accept="text/html")
+        self.assertEqual(code,200)
+        self.assertRegex(receipt,r"<time [^>]*datetime=\"\d{4}-\d\d-\d\dT")
+        self.assertIn(location+"/runs",receipt)
+
+        self.assertEqual(request(version+"execution-plan?unknown=x")[0],400)
+        self.assertEqual(request(version+"execution-plan?budget=")[0],400)
+        code,_,error=request(version+"execution-plan?bad",accept="text/html")
+        self.assertEqual(code,400)
+        self.assertIn('role="alert"',error)
+        future=version.replace("/1/","/999/")
+        self.assertEqual(request(future+"grants",fields),request(base+"grants/999"))
+        self.assertIn(version+"execution-plan",receipt)
+        self.assertIn(base+"briefs/winter/grants",receipt)
