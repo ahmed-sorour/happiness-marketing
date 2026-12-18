@@ -1,0 +1,120 @@
+/* WP5 Marketing Director workspace: additions on top of ui/static/app.css (tokens + components). */
+
+/* Synthetic-mode indicators */
+.synthetic-chip { background: var(--warning-subtle); color: var(--warning); border: 1px dashed var(--warning); }
+.synthetic-chip::before { display: none; }
+.synthetic-note { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--text-sm); color: var(--warning);
+  background: var(--prov-estimate-subtle); border: 1px dashed var(--warning); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); }
+.synthetic-note::before { content: "◇"; font-weight: 700; }
+
+/* Status chips: tone + glyph, so state never depends on colour alone */
+.chip[data-tone] { border: 1px solid transparent; }
+.chip[data-tone]::before { display: none; }
+.chip .glyph { font-weight: 700; }
+.chip[data-tone="success"] { background: var(--success-subtle); color: var(--success); }
+.chip[data-tone="info"] { background: var(--info-subtle); color: var(--info); }
+.chip[data-tone="neutral"] { background: var(--ink-100); color: var(--ink-700); border-color: var(--ink-200); }
+.chip[data-tone="warning"] { background: var(--warning-subtle); color: var(--warning); }
+.chip[data-tone="danger"] { background: var(--danger-subtle); color: var(--danger); }
+.chip[data-tone="muted"] { background: var(--surface); color: var(--ink-600); border: 1px dashed var(--ink-400); }
+
+/* Layout helpers */
+.wp5-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.section { margin-block-start: var(--space-6); }
+.section > h2 { margin-block-end: var(--space-3); }
+.kv dd code, code.ref { font-family: var(--font-mono); font-size: var(--text-xs); background: var(--ink-100); padding: 0 var(--space-1); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+.inline-list { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; padding: 0; margin: 0; }
+.checklist { list-style: none; padding: 0; margin: var(--space-2) 0 var(--space-4); display: grid; gap: var(--space-2); font-size: var(--text-sm); }
+.checklist li { display: flex; gap: var(--space-2); align-items: baseline; }
+.checklist li::before { content: "✓"; color: var(--success); font-weight: 700; flex: none; }
+.checklist.no li::before { content: "✕"; color: var(--danger); }
+.panel-title { font-size: var(--text-lg); margin-block-end: var(--space-2); }
+.check { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--text-sm); font-weight: 600; }
+.check input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--accent); }
+.field-error { color: var(--danger); font-size: var(--text-sm); min-height: 1.4em; margin: var(--space-1) 0 0; }
+.stack-sm > * + * { margin-block-start: var(--space-2); }
+.actions-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+time, .num { font-variant-numeric: tabular-nums; }
+.page-body time, .table time { white-space: nowrap; }
+.metric-actual .metric-value::before { content: ""; }
+
+/* Plan steps */
+.steps { list-style: none; padding: 0; margin: 0; counter-reset: step; }
+.steps > li { display: grid; grid-template-columns: 40px 1fr; gap: var(--space-3); padding-block: var(--space-3); border-block-end: 1px solid var(--ink-200); }
+.steps > li:last-child { border-block-end: 0; }
+.steps .step-n { width: 32px; height: 32px; border-radius: 50%; background: var(--accent-subtle); color: var(--accent-strong); display: grid; place-items: center; font-weight: 700; }
+.steps h3 { font-size: var(--text-md); margin: 0; }
+.steps p { margin: 2px 0 0; font-size: var(--text-sm); color: var(--ink-600); }
+
+/* Run progress */
+.progress-line { display: flex; align-items: center; gap: var(--space-3); }
+.progress-line .meter { flex: 1; }
+.meter[data-tone="danger"] > span { background: var(--danger); }
+.meter[data-tone="warning"] > span { background: var(--warning); }
+.meter[data-tone="success"] > span { background: var(--success); }
+.cell-sub { display: block; font-size: var(--text-xs); color: var(--ink-600); margin-block-start: 2px; }
+
+/* Dependency graph */
+.graph-wrap { background: var(--ink-50); border: 1px solid var(--ink-200); border-radius: var(--radius-md); padding: var(--space-3); }
+.graph-wrap svg { display: block; width: 100%; height: auto; max-height: 640px; }
+.graph-node rect { fill: var(--surface); stroke: var(--ink-300); stroke-width: 1.5; }
+.graph-node[data-tone="success"] rect { stroke: var(--success); fill: var(--success-subtle); }
+.graph-node[data-tone="info"] rect { stroke: var(--info); fill: var(--info-subtle); stroke-width: 2.5; }
+.graph-node[data-tone="warning"] rect { stroke: var(--warning); fill: var(--warning-subtle); stroke-dasharray: 6 3; }
+.graph-node[data-tone="danger"] rect { stroke: var(--danger); fill: var(--danger-subtle); stroke-width: 2.5; }
+.graph-node[data-tone="muted"] rect { stroke: var(--ink-400); stroke-dasharray: 3 3; fill: var(--surface); }
+.graph-node .g-title { font-size: 15px; font-weight: 700; fill: var(--ink-900); }
+.graph-node .g-status { font-size: 13px; fill: var(--ink-700); }
+.graph-edge { fill: none; stroke: var(--ink-400); stroke-width: 1.5; }
+.graph-edge[data-state="done"] { stroke: var(--success); }
+.graph-edge[data-state="blocked"] { stroke: var(--danger); stroke-dasharray: 4 4; }
+.legend { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; padding: 0; margin: var(--space-3) 0 0; }
+
+/* Artifacts */
+.artifact-text { font-size: var(--text-lg); line-height: 1.6; overflow-wrap: anywhere; margin: 0; }
+pre.raw { background: var(--ink-900); color: #f1f2f6; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); overflow-x: auto; font-size: var(--text-xs); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+
+/* Usage */
+.metric-cards { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+.table tfoot td, .table tfoot th { font-weight: 700; background: var(--ink-50); border-block-start: 1px solid var(--ink-300); }
+.table td.n, .table th.n { text-align: end; }
+
+/* Prototype-only controls */
+.proto-controls { margin: 0 var(--space-5) var(--space-6); margin-inline-start: calc(var(--sidenav-w) + var(--space-5)); max-width: 360px; background: var(--surface);
+  border: 1px dashed var(--ink-400); border-radius: var(--radius-md); padding: 8px 12px; font-size: var(--text-sm); }
+.proto-controls summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+.proto-controls label { display: block; font-weight: 600; margin-block: var(--space-2) var(--space-1); }
+.proto-controls select { width: 100%; min-height: 40px; font: inherit; }
+.proto-controls .btn { margin-block-start: var(--space-2); width: 100%; }
+@media (max-width: 959px) {
+  .proto-controls { margin: 0 16px 96px; max-width: none; }
+}
+@media (max-width: 599px) {
+  .steps > li { grid-template-columns: 32px 1fr; }
+  .kv { grid-template-columns: minmax(0, 1fr); gap: 0 var(--space-4); }
+  .kv dd { margin-block-end: var(--space-2); }
+}
+
+/* Ceiling field: short numeric input with its action beside it. */
+#ceiling-form .row { flex-wrap: wrap; align-items: center; }
+#ceiling-form input { max-inline-size: 14rem; }
+
+/* WP5 panels hold a checklist form or artifact metadata: never a sticky bottom bar on small screens,
+   or they would cover the plan the director is reviewing (same rule as panels with fields in app.css). */
+@media (max-width: 959px) {
+  .decision-panel { position: static; box-shadow: none; border-radius: var(--radius-lg); margin-inline: 0; padding: var(--space-4); }
+  .decision-panel .panel-detail { display: block; }
+}
+.alert > div > p + p { margin-block-start: var(--space-2); }
+.metric .kv { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3); margin-block-start: var(--space-2); }
+.pager { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+
+/* Audit on phones: one block per event, event text first in weight, labels from data-label. */
+@media (max-width: 599px) {
+  .audit-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .audit-table, .audit-table tbody, .audit-table tr, .audit-table td { display: block; }
+  .audit-table tr { padding: var(--space-3) var(--space-4); border-block-end: 1px solid var(--ink-200); }
+  .audit-table td { padding: 2px 0; border: 0; display: flex; gap: var(--space-2); }
+  .audit-table td::before { content: attr(data-label); color: var(--ink-600); font-size: var(--text-xs); min-inline-size: 6.5rem; flex: none; }
+  .audit-table td.audit-what { font-weight: 600; }
+}

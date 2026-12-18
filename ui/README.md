@@ -8,6 +8,7 @@ ui/
   docs/            information-architecture.md · user-journeys.md · design-system.md · decisions.md · integration.md
   static/          tokens.css (design tokens) · app.css (components; imports tokens.css)
   prototype/       clickable prototype of journey J1 (AR/EN, RTL/LTR) — synthetic data only
+  prototype/wp5/   WP5 Marketing Director workspace prototype (AR/EN) on a fixture simulator of director.py — design only, not wired
   tools/           render_preview.py (contract composition + checks, --write-css) · check_server_integration.py (real server + its suite) · check_server_parity.cjs (prototype vs server.py) · check_prototype.cjs (UI + axe)
 ```
 
@@ -77,3 +78,9 @@ Needs `playwright`; the axe and template-preview arguments are optional (`npm i 
 - WP3 lifecycle screens (proposal page, change requests, approval, production tasks, 409 / 400 / 503 states): **wired** in `ui/{name}.html` and `ui/labels.json` on the C1–C8 contract and the M1–M7/C9 wiring agreement (PR #5, merged to `main` @ `8f1c582`); verified directly on the integrated server (`docs/wp3-wiring.md` §0). The brand page lists every proposal with its status and a detail link (C2).
 - WP5 Director templates (`ui/director_*.html`, `ui/execution_item.html`, Arabic and English labels): **wired**. They are merged to `main` with the Director app in PR #15 (`bc0905e`) and served in Arabic and English. CI job `wp5-closure` runs the bilingual HTTP, browser and axe checks. Status and the remaining item (R5) are in `docs/wp5-templates.md` §0. Synthetic mode is always shown.
 - Other modules: IA and journeys documented; UI not started.
+
+## WP5 Director workspace (design only)
+The design and the binding findings on Draft #10 are in `docs/wp5-director-ux.md`. To view the prototype, serve `ui/` and open `http://localhost:8766/prototype/wp5/?s=retrying&lang=ar#/run`. Check it with:
+```bash
+node ui/tools/check_wp5.cjs http://localhost:8766 /tmp/wp5-shots path/to/axe.min.js
+```
