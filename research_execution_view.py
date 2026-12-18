@@ -43,8 +43,49 @@ def form(url,title,fields,confirm=''):
     return f'<form method="post" action="{text(url)}">{controls}<button>{text(title)}</button></form>'
 
 
+def templated(handler, route, brands, result, fields, status):
+    """Render the four Claude-owned execution views (ui/research_*.html) through ui/tools/research_exec_view."""
+    import sys
+    from server import UI
+    sys.path.insert(0, str(UI / "tools"))
+    import research_exec_view as xv
+    from research_execution import ResearchDirector
+    brand, brief, revision, operation, kind, identifier, action = route.groups()
+    cat, mint = handler.server.catalog, lambda: secrets.token_hex(16)
+    engine = ResearchDirector(handler.server.db_path, handler.server.tenant, brand)
+    query = dict(p.split("=", 1) for p in handler.path.partition("?")[2].split("&") if "=" in p)
+    refusal = result if status != 200 else None
+    errors, _ = xv.exec_errors(refusal) if refusal else ({}, None)
+    if operation:  # execution-plan GET, or a refused grant POST: show the plan with the field error or notice
+        budget_raw = (fields or {}).get("budget") if fields else query.get("budget")
+        plan = result if status == 200 else engine.preview(brief, int(revision),
+                                                            int(budget_raw) if budget_raw and budget_raw.isdigit() and 1 <= int(budget_raw) <= 10000 else 10000)
+        state = {"response": plan, "key": (fields or {}).get("key") or mint(), "refusal": refusal}  # a refused form keeps its key
+        if errors.get("budget"):
+            state["budget_value"] = budget_raw or ""
+        view = "plan"
+    elif brief:
+        with engine.transaction("history", write=False) as db:
+            latest = engine.latest(db, brief)
+        state, view = {"brief_id": brief, "listing": result, "revision": latest, "before": int(query.get("before", "0") or 0)}, "history"
+    elif kind == "grants":
+        grant = result if status == 200 else engine.grant_receipt(int(identifier))
+        state, view = {"grant": grant, "keys": {"start": mint(), "revoke": mint()}, "refusal": refusal}, "grant"
+    else:
+        data = result if status == 200 else engine.inspect(int(identifier), 0, 100)
+        grant = engine.grant_receipt(data["run"]["grant_id"])
+        state, view = {"data": data, "grant": grant, "cancel_key": mint(), "cursor": int(query.get("cursor", "0") or 0),
+                       "limit": int(query.get("limit", "100") or 100), "refusal": refusal}, "run"
+    if view != "plan" and errors:
+        state["refusal"] = {"error": refusal["error"], "field": None}
+    title, body = xv.view_state(cat, brand, view, {k: v for k, v in state.items() if v is not None})
+    return handler.page(title, body, status, handler.brand_nav(brand, brands))
+
+
 def page(handler, route, brands, result, fields=None, status=200):
     from server import UI
+    if (UI / "research_execution_plan.html").exists():
+        return templated(handler, route, brands, result, fields, status)
     brand, brief, revision, operation, kind, identifier, action=route.groups()
     base=f'/brands/{brand}/research'
     path=handler.path.partition('?')[0]

@@ -203,7 +203,7 @@ class ResearchExecutionTest(unittest.TestCase):
         self.assertEqual(request(version+"grants",fields,"text/html")[1],location)
         code,_,receipt=request(location,accept="text/html")
         self.assertEqual(code,200)
-        self.assertIn("<time datetime=",receipt)
+        self.assertRegex(receipt,r"<time [^>]*datetime=\"\d{4}-\d\d-\d\dT")
         self.assertIn(location+"/runs",receipt)
 
         self.assertEqual(request(version+"execution-plan?unknown=x")[0],400)
