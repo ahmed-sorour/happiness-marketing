@@ -78,3 +78,14 @@ Done in this branch after PR #1 merged (`4fc9326`): steps 1–4 complete, checks
 - `python3 ui/tools/check_server_integration.py [--direct] SERVER_CHECKOUT OUT` — with `--direct`, runs in the checkout itself (no copy, no overlay; database in a temp dir) and first asserts the server reads this branch's eight templates and `labels.json`; without it, copies a checkout to a temp dir and overlays this branch's `ui/*.html` and `labels.json`. Either way it runs the server's own suite, then checks the live HTTP responses (status codes, `ui/` templates used instead of fallbacks, A1–A5, identical 404s, no brand data on denial pages) and saves them for axe.
 - `node ui/tools/check_prototype.cjs BASE_URL OUT [axe.min.js] [TEMPLATE_PREVIEW_DIR]` — prototype J1 + B3/B4 walkthrough in AR/EN, desktop/mobile; axe WCAG 2.2 AA on prototype screens and on every HTML file in TEMPLATE_PREVIEW_DIR.
 - `node ui/tools/check_server_parity.cjs PROTO_URL SERVER_URL` — the prototype's `HM_SERVER` against `server.py` on a fresh database, both reading `ui/`: same 19 requests, byte-for-byte comparison, fails if any fallback is taken; then checks mixed Arabic/English headings (`h1`–`h3` with `<bdi>`) on the real server's pages, desktop and mobile: `dir=rtl`, `lang=ar`, RTL direction, text starting at the right edge.
+
+## 7. Integration status by work package (updated 2026-12-14, `main` `d5f3d14`)
+
+| Work package | Frontend state | Backend dependency | Blockers |
+| --- | --- | --- | --- |
+| A1–A7 workspace shell | Wired (§5) | Merged (#1) | None |
+| WP3 proposal lifecycle | Wired (`docs/wp3-wiring.md`) | Merged (#5) | None |
+| WP5 Director app | Wired, CI `wp5-closure` | Merged (#15) | R5 open, non-blocking (`docs/wp5-templates.md` §0) |
+| WP6 Increment 1 (briefs, catalog, citations, read-only preview) | **Prototype, not wired.** Draft #18; bindings verified against captured `b288930` responses | Draft #17 at `b288930` (approved by Codex and Antigravity; merge is Ahmed's call) | B1 listing (PR17-01), B2 error codes (PR17-03), B3 HTML vs JSON (Ahmed). Details: `docs/wp6-market-intelligence-ux.md` §3.4–3.5 |
+| WP6 Increments 2–6 | Prototype only (labelled) | Not started | Depend on Increment 1 |
+

@@ -1,0 +1,114 @@
+/* WP6 Market Intelligence prototype: additions on top of ui/static/app.css (tokens + components). */
+
+/* Status chips: tone + glyph, so a state never depends on colour alone. */
+.chip[data-tone] { border: 1px solid transparent; }
+.chip[data-tone]::before { display: none; }
+.chip .glyph { font-weight: 700; }
+.chip[data-tone="success"] { background: var(--success-subtle); color: var(--success); }
+.chip[data-tone="info"] { background: var(--info-subtle); color: var(--info); }
+.chip[data-tone="neutral"] { background: var(--ink-100); color: var(--ink-700); border-color: var(--ink-200); }
+.chip[data-tone="warning"] { background: var(--warning-subtle); color: var(--warning); }
+.chip[data-tone="danger"] { background: var(--danger-subtle); color: var(--danger); }
+.chip[data-tone="muted"] { background: var(--surface); color: var(--ink-600); border: 1px dashed var(--ink-400); }
+
+/* Synthetic provenance and stage notes */
+.synthetic-note { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--text-sm); color: var(--warning);
+  background: var(--prov-estimate-subtle); border: 1px dashed var(--warning); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); }
+.synthetic-note::before { content: "◇"; font-weight: 700; }
+.stage-note { font-size: var(--text-sm); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); margin-block: var(--space-3) 0;
+  border-inline-start: 4px solid var(--info); background: var(--info-subtle); color: var(--ink-800); }
+.stage-note[data-stage^="future"] { border-inline-start-color: var(--ink-400); background: var(--ink-50); border-style: dashed; border-width: 1px 1px 1px 4px; border-color: var(--ink-300); border-inline-start-color: var(--ink-500, var(--ink-600)); }
+.nav-stage { font-size: var(--text-xs); color: var(--ink-600); font-weight: 400; }
+.sidenav a[aria-current="page"] .nav-stage { color: inherit; }
+.brand-pick { padding: var(--space-2) var(--space-3) 0; }
+.brand-pick select { width: 100%; }
+
+/* Layout helpers */
+.wp6-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.section { margin-block-start: var(--space-6); }
+.section > h2 { margin-block-end: var(--space-3); }
+code.ref { font-family: var(--font-mono); font-size: var(--text-xs); background: var(--ink-100); padding: 0 var(--space-1); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+h1 code.ref { font-size: 0.7em; vertical-align: middle; }
+.actions-row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+time, .num { font-variant-numeric: tabular-nums; }
+.wp6 time { white-space: nowrap; }
+.cell-sub { display: block; font-size: var(--text-xs); color: var(--ink-600); margin-block-start: 2px; }
+.unknown-value { font-style: italic; color: var(--ink-700); }
+.unknown-value::before { content: "? "; font-style: normal; font-weight: 700; }
+
+/* Delivery stages */
+.stage-map { margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-2); }
+.stage-map li[data-active="true"] { font-weight: 600; }
+
+/* Claims */
+.claim-chips { flex-wrap: wrap; gap: var(--space-1); }
+.claim-card .claim-text { font-size: var(--text-lg); margin-block: var(--space-2) var(--space-1); line-height: 1.5; }
+.claim-card[data-status="contested"] { border-inline-start: 4px solid var(--warning); }
+.claim-card[data-status="insufficient"], .claim-card[data-status="gap"] { border-inline-start: 4px dashed var(--danger); }
+.fallback { color: var(--ink-800); background: var(--warning-subtle); border-radius: var(--radius-sm); padding: var(--space-1) var(--space-2); display: inline-block; }
+.tr-note { margin-block-start: 0; }
+.evidence-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-3); }
+.evidence { background: var(--surface); border: 1px solid var(--ink-200); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); }
+.evidence[data-rel="contradicts"] { border-inline-start: 4px solid var(--warning); }
+blockquote { margin: var(--space-2) 0; padding: var(--space-2) var(--space-3); border-inline-start: 3px solid var(--ink-300); background: var(--ink-50);
+  border-radius: var(--radius-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+.passage { margin: 0 0 var(--space-3); padding: var(--space-2); border-radius: var(--radius-md); }
+.passage[data-cited="true"] { outline: 2px solid var(--info); outline-offset: 2px; background: var(--info-subtle); }
+.passage:focus-visible { outline: 3px solid var(--focus-ring); }
+.back-link { margin-block: var(--space-3) 0; }
+.back-link a::before { content: "← "; }
+[dir="rtl"] .back-link a::before { content: "→ "; }
+.dossier-meta { margin-block-start: var(--space-3); }
+.contested-cell { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; }
+
+/* Forms */
+.brief-form { max-width: 760px; }
+.form-row { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.form-row > .field { margin: 0; }
+.choice-group { border: 0; padding: 0; margin: 0; display: grid; gap: var(--space-2); }
+.choice-group legend { font-weight: 600; margin-block-end: var(--space-2); padding: 0; }
+.choice-group[aria-invalid="true"] legend { color: var(--danger); }
+.choice-group:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 4px; }
+.check input { inline-size: 20px; block-size: 20px; margin: 2px 0 0; flex: none; accent-color: var(--accent); }
+.check { min-block-size: 24px; }
+.field select, .field input[type="date"] { min-block-size: 44px; }
+.choice-row { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin-block: var(--space-2); }
+.review-item { border: 1px solid var(--ink-200); }
+.review-item legend { font-weight: 600; font-size: var(--text-md); padding: 0 var(--space-1); max-inline-size: 100%; }
+.review-item[data-status="contested"] { border-inline-start: 4px solid var(--warning); }
+.block-note { color: var(--ink-700); }
+.block-note::before { content: "⊘ "; font-weight: 700; }
+.fact-list li { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.future { border-style: dashed; }
+
+/* Prototype-only controls */
+.proto-controls { margin: 0 var(--space-5) var(--space-6); margin-inline-start: calc(var(--sidenav-w) + var(--space-5)); max-width: 360px; background: var(--surface);
+  border: 1px dashed var(--ink-400); border-radius: var(--radius-md); padding: 8px 12px; font-size: var(--text-sm); }
+.proto-controls summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+.proto-controls label { display: block; font-weight: 600; margin-block: var(--space-2) var(--space-1); }
+.proto-controls select { width: 100%; min-height: 40px; font: inherit; }
+.proto-controls .btn { margin-block-start: var(--space-2); width: 100%; }
+@media (max-width: 959px) {
+  .proto-controls { margin: 0 16px 96px; max-width: none; }
+}
+
+/* Phones: key-value lists stack; comparison and source tables become labelled blocks. */
+@media (max-width: 599px) {
+  .kv { grid-template-columns: minmax(0, 1fr); gap: 0 var(--space-4); }
+  .kv dd { margin-block-end: var(--space-2); }
+  .steps > li { grid-template-columns: 32px minmax(0, 1fr); }
+  .stack-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .stack-table, .stack-table tbody, .stack-table tr, .stack-table th, .stack-table td { display: block; }
+  .stack-table tr { padding: var(--space-3) var(--space-4); border-block-end: 1px solid var(--ink-200); }
+  .stack-table th, .stack-table td { padding: 2px 0; border: 0; }
+  .stack-table td[data-label]::before { content: attr(data-label); display: block; color: var(--ink-600); font-size: var(--text-xs); }
+}
+.page-header + .stage-note + .claim-chips, .stage-note + .claim-chips { margin-block-start: var(--space-3); }
+.stage-tag { margin: 0; }
+.alert ul { margin: var(--space-2) 0 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-1); }
+.alert ul a { display: inline-block; min-block-size: 24px; padding-block: 2px; }
+
+/* Read-only preview (Increment 1) */
+.wp6 [data-preview] h3 { margin-block-start: var(--space-5, 20px); }
+.wp6 .steps h4 { margin: 0; font-size: 1rem; }
+.wp6 .ct-table td:first-child code.ref, .wp6 .synthetic-note code.ref { white-space: nowrap; }
