@@ -65,6 +65,7 @@ WP3_TEMPLATES = {"proposal_page.html", "version_item.html", "change_request_item
                  "notice.html", "actions_submit.html", "actions_review.html", "actions_resubmit.html"}
 # WP5 Director templates (director_*.html and execution_item.html); bindings, labels and pages: render_wp5.py.
 WP5_TEMPLATES = {p.name for p in Path(__file__).resolve().parents[1].glob("director_*.html")} | {"execution_item.html"}
+WP6_TEMPLATES = {p.name for p in Path(__file__).resolve().parents[1].glob("research_*.html")}  # slot table: ui/docs/wp6-templates.md
 
 # Server constants at CONTRACT_SHA (copy owned by server.py today; see integration.md §3).
 PAGE_TITLE_BRANDS = "البراندات"
@@ -149,8 +150,8 @@ def main(out: Path) -> int:
 
     # 1. Templates use only contract bindings, and every binding they need.
     on_disk = {p.name for p in TPL.glob("*.html")}
-    expected = set(CONTRACT) | WP3_TEMPLATES | WP5_TEMPLATES
-    check(on_disk == expected, f"template files == A1-A7 + C2 contract + WP3 + WP5 sets (extra={sorted(on_disk - expected)}, missing={sorted(expected - on_disk)})")
+    expected = set(CONTRACT) | WP3_TEMPLATES | WP5_TEMPLATES | WP6_TEMPLATES
+    check(on_disk == expected, f"template files == A1-A7 + C2 contract + WP3 + WP5 + WP6 sets (extra={sorted(on_disk - expected)}, missing={sorted(expected - on_disk)})")
     for name in sorted(on_disk & set(CONTRACT)):
         ids = set(Template((TPL / name).read_text(encoding="utf-8")).get_identifiers())
         check(ids <= set(CONTRACT[name]), f"{name} uses only contract bindings {sorted(CONTRACT[name])} (found {sorted(ids)})")

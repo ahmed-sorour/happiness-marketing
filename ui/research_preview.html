@@ -1,0 +1,15 @@
+<section class="card stack-sm" aria-labelledby="preview-h" data-preview="readonly" id="preview"><h2 id="preview-h" class="card-title">$l_preview_title</h2>
+<p class="small">$l_preview_lead</p>
+<dl class="kv">
+<dt>$l_preview_digest</dt><dd><code class="ref" dir="ltr">$plan_digest</code></dd>
+<dt>$l_registry_revision</dt><dd><code class="ref" dir="ltr">$registry_revision</code></dd>
+<dt>$l_adapter_revision</dt><dd><code class="ref" dir="ltr">$adapter_revision</code></dd>
+<dt>$l_limits</dt><dd><span class="num">$max_nodes</span> $l_unit_nodes · <span class="num">$max_tokens</span> $l_unit_tokens · <span class="num">$ttl_minutes</span> $l_unit_minutes</dd>
+<dt>$l_actual_spend</dt><dd><span class="prov" data-prov="actual">$l_prov_actual</span> <span class="num" dir="ltr">$actual_spend</span></dd>
+<dt>$l_provenance</dt><dd><code class="ref" dir="ltr">$provenance_mode</code> <span class="chip synthetic-chip">$l_synthetic_chip</span></dd>
+<dt>$l_authorization</dt><dd>$authorization_label</dd>
+</dl>
+<h3>$l_preview_nodes</h3>
+<ol class="steps">$nodes</ol>
+<ul class="checklist"><li>$l_preview_frozen</li><li>$l_preview_no_writes</li></ul>
+</section>
